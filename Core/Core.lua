@@ -1,0 +1,143 @@
+local ADDON, ns = ...
+
+_G.WotlkMessenger = ns
+ns.name = ADDON
+ns.version = (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "0.1.0"
+
+---------------------------------------------------------------- event bus
+local handlers = {}
+local reported, reportedCount = {}, 0
+
+-- errors are also printed to chat (a few, once each) so they are visible without /console scriptErrors 1
+function ns.ReportError(err)
+	err = tostring(err)
+	if not reported[err] and reportedCount < 5 then
+		reported[err] = true
+		reportedCount = reportedCount + 1
+		DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Wotlk Messenger error:|r " .. err:sub(1, 300))
+	end
+	geterrorhandler()(err)
+end
+
+function ns.On(event, fn)
+	local list = handlers[event]
+	if not list then
+		list = {}
+		handlers[event] = list
+	end
+	list[#list + 1] = fn
+end
+
+function ns.Fire(event, ...)
+	local list = handlers[event]
+	if not list then
+		return
+	end
+	for i = 1, #list do
+		local ok, err = pcall(list[i], ...)
+		if not ok then
+			ns.ReportError(err)
+		end
+	end
+end
+
+---------------------------------------------------------------- saved variables
+local DEFAULTS_GLOBAL = {
+	-- whispers
+	hideFromChat = false, -- hide whispers from the default chat frames
+	autoOpenIncoming = false,
+	autoOpenOutgoing = false,
+	showAutoReplies = true,
+	showOfflineNotice = true,
+	-- channels (extra tabs under the dialog list)
+	chanGroup = false,
+	chanGuild = false,
+	-- notifications
+	sound = true, -- our own sound for whispers hidden from chat
+	soundName = "TellMessage",
+	soundOnSend = false,
+	chatNotice = false,
+	flashTaskbar = false,
+	-- general
+	maxHistory = 300, -- messages kept per conversation
+	maxConversations = 100,
+	clearOnLogout = false,
+	time24 = true,
+	language = "auto",
+	-- appearance
+	theme = "default",
+	scale = 1,
+	windowAlpha = 1,
+	fontSize = 13,
+	bubbleWidth = 74, -- % of the transcript width
+	showTimestamps = true,
+	showAvatars = true,
+	animations = true,
+	-- behaviour
+	autoFocus = true,
+	escapeCloses = true,
+	hideInCombat = false,
+	dimWhenMoving = false,
+	deselectOnSend = false,
+	lockWindow = false,
+	-- launcher icon
+	showIcon = true,
+	iconScale = 1,
+	showBadge = true,
+	iconPulse = true,
+	lockIcon = false,
+	-- filters
+	filterEnabled = false,
+	filterWords = "",
+	blockedCount = 0,
+	window = { w = 700, h = 470 },
+}
+
+local DEFAULTS_CHAR = {
+	contacts = {},
+	history = {},
+	selected = nil,
+}
+
+local function merge(dst, src)
+	for k, v in pairs(src) do
+		if type(v) == "table" then
+			if type(dst[k]) ~= "table" then
+				dst[k] = {}
+			end
+			merge(dst[k], v)
+		elseif dst[k] == nil then
+			dst[k] = v
+		end
+	end
+	return dst
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(_, event, arg1)
+	if event == "ADDON_LOADED" and arg1 == ADDON then
+		WotlkMessengerDB = merge(type(WotlkMessengerDB) == "table" and WotlkMessengerDB or {}, DEFAULTS_GLOBAL)
+		WotlkMessengerCharDB = merge(type(WotlkMessengerCharDB) == "table" and WotlkMessengerCharDB or {}, DEFAULTS_CHAR)
+		ns.db = WotlkMessengerDB
+		ns.cdb = WotlkMessengerCharDB
+		ns.ready = true
+		ns.Fire("DB_READY")
+	elseif event == "PLAYER_LOGIN" then
+		ns.Fire("LOGIN")
+	end
+end)
+
+function ns.Print(msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cff5ec8ffWotlk Messenger|r: " .. tostring(msg))
+end
+
+function ns.Get(key)
+	return ns.db and ns.db[key]
+end
+
+function ns.Set(key, value)
+	ns.db[key] = value
+	ns.Fire("SETTING_CHANGED", key, value)
+end

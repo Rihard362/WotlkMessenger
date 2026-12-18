@@ -1,0 +1,133 @@
+local ADDON, ns = ...
+
+local Util, L, Theme, Widgets = ns.Util, ns.L, ns.Theme, ns.Widgets
+local C = {}
+ns.Composer = C
+
+local edit, send
+
+local function currentName()
+	local key = ns.cdb.selected
+	local c = key and ns.cdb.contacts[key]
+	return c and c.name
+end
+
+local function sendTo(name, text)
+	local key = ns.cdb.selected
+	if ns.Data.IsChannel(key) then
+		return ns.SendChannel(key, text)
+	end
+	return ns.Send(name, text)
+end
+
+local function updateState()
+	if not edit then
+		return
+	end
+	local has = Util.Trim(edit:GetText()) ~= "" and currentName() ~= nil
+	if has then
+		send:SetEnabledState(true)
+	else
+		send:SetEnabledState(false)
+	end
+end
+
+local function doSend()
+	local name = currentName()
+	local text = edit:GetText()
+	if not name or Util.Trim(text) == "" then
+		return
+	end
+	if sendTo(name, text) then
+		edit:AddHistoryLine(text)
+		edit:SetText("")
+		edit:SetFocus()
+	end
+	updateState()
+end
+
+-- force=true: explicit user action (click, /wm name); otherwise obeys the auto-focus setting
+function C.Focus(force)
+	if edit and currentName() and ns.Window.frame:IsShown() and not ns.Window.inSettings then
+		edit:SetFocus()
+	end
+end
+
+function C.InsertLink(link)
+	if edit and GetCurrentKeyBoardFocus() == edit then
+		edit:Insert(link)
+		return true
+	end
+	return false
+end
+
+local function build()
+	local right = ns.Window.right
+
+	send = Widgets.Button(right, {
+		name = "WotlkMessengerSend", text = L.send, icon = Theme.MEDIA .. "send", kind = "accent", w = 96, h = 28,
+		tip = L.send, tipAnchor = "ANCHOR_TOP",
+		onClick = function()
+			doSend()
+		end,
+	})
+	send:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -8, 9)
+	Theme.Bind(function(t)
+		if t.style == "flat" then
+			send.opts.text = nil
+			send:SetWidth(40)
+		else
+			send.opts.text = L.send
+			send:SetWidth(96)
+		end
+		send:Refresh()
+	end)
+
+	edit = Widgets.EditBox(right, { name = "WotlkMessengerInput", h = 28, maxLetters = 1000 })
+	edit:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 8, 9)
+	edit:SetPoint("RIGHT", send, "LEFT", -6, 0)
+	edit:SetHistoryLines(30)
+	edit:SetAltArrowKeyMode(false)
+	edit:SetScript("OnEnterPressed", doSend)
+	edit:SetScript("OnTextChanged", updateState)
+
+	local ph = edit:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	ph:SetPoint("LEFT", edit, "LEFT", 8, 0)
+	ph:SetText(L.placeholder)
+	edit:SetScript("OnEditFocusGained", function()
+		ph:Hide()
+	end)
+	edit:SetScript("OnEditFocusLost", function(self)
+		if self:GetText() == "" then
+			ph:Show()
+		end
+	end)
+	edit:HookScript("OnTextChanged", function(self)
+		if self:GetText() ~= "" then
+			ph:Hide()
+		end
+	end)
+
+	updateState()
+end
+
+ns.On("WINDOW_BUILT", build)
+ns.On("SELECTION_CHANGED", function()
+	updateState()
+	C.Focus(true)
+end)
+
+-- shift+click on items/spells/quests anywhere in the UI: insert into our input box when it is focused
+if ChatEdit_InsertLink then
+	local orig = ChatEdit_InsertLink
+	ChatEdit_InsertLink = function(text, ...)
+		if text and C.InsertLink(text) then
+			return true
+		end
+		return orig(text, ...)
+	end
+end
+ns.On("WINDOW_SHOWN", function()
+	C.Focus(true)
+end)
+ns.On("CONTACT_REMOVED", updateState)

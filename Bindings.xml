@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="WOTLKMESSENGER_TOGGLE" header="WOTLKMESSENGER">
+		WotlkMessenger_Toggle()
+	</Binding>
+</Bindings>

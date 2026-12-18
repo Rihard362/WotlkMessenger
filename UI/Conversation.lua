@@ -1,0 +1,454 @@
+local ADDON, ns = ...
+
+local Theme, Anim, Data, Util, L, Widgets = ns.Theme, ns.Anim, ns.Data, ns.Util, ns.L, ns.Widgets
+local Conv = {}
+ns.Conversation = Conv
+
+local scroll, child, header, hint, holder
+local items, used = {}, 0
+local S = {} -- layout state: y, lastDay, lastDir, lastT, width, who
+local pendingBottom, relayoutAt = 0, nil
+local following, programmatic = true, false
+
+---------------------------------------------------------------- item pool
+local function newItem()
+	local it = CreateFrame("Frame", nil, child)
+	it.box = CreateFrame("Frame", nil, it)
+	it.text = ns.Theme.Text(it.box, "ARTWORK")
+	it.box.text = it.text
+	it.text:SetJustifyH("LEFT")
+	it.text:SetJustifyV("TOP")
+	it.time = ns.Theme.Text(it.box, "ARTWORK")
+	it.time:SetJustifyH("RIGHT")
+	it.label = ns.Theme.Text(it, "ARTWORK")
+	it.label:SetJustifyH("CENTER")
+	it.lineL = it:CreateTexture(nil, "ARTWORK")
+	it.lineR = it:CreateTexture(nil, "ARTWORK")
+	return it
+end
+
+local function acquire()
+	used = used + 1
+	local it = items[used]
+	if not it then
+		it = newItem()
+		items[used] = it
+	end
+	Anim.Cancel(it.box, "in")
+	Anim.Cancel(it, "fade")
+	it:SetAlpha(1)
+	it:Show()
+	return it
+end
+
+local function releaseAll()
+	for i = 1, #items do
+		items[i]:Hide()
+		Anim.Cancel(items[i].box, "in")
+	end
+	used = 0
+end
+
+---------------------------------------------------------------- layout
+local function contentWidth()
+	return math.max(120, scroll:GetWidth())
+end
+
+local function placeItem(it, h)
+	it:ClearAllPoints()
+	it:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -S.y)
+	it:SetSize(S.width, h)
+	S.y = S.y + h
+end
+
+local function addDay(t)
+	local th = Theme.Get()
+	local it = acquire()
+	it.box:Hide()
+	it.label:Show()
+	it.lineL:Show()
+	it.lineR:Show()
+	Theme.Font(it.label, "small")
+	it.label:SetTextColor(th.c.muted[1], th.c.muted[2], th.c.muted[3])
+	it.label:SetText(Util.DayLabel(t, L))
+	it.label:ClearAllPoints()
+	it.label:SetPoint("CENTER", it, "CENTER", 0, 0)
+	Theme.Fill(it.lineL, th.c.separator)
+	Theme.Fill(it.lineR, th.c.separator)
+	it.lineL:SetHeight(1)
+	it.lineR:SetHeight(1)
+	it.lineL:ClearAllPoints()
+	it.lineR:ClearAllPoints()
+	local half = it.label:GetStringWidth() / 2 + 10
+	it.lineL:SetPoint("LEFT", it, "LEFT", 14, 0)
+	it.lineL:SetPoint("RIGHT", it, "CENTER", -half, 0)
+	it.lineR:SetPoint("LEFT", it, "CENTER", half, 0)
+	it.lineR:SetPoint("RIGHT", it, "RIGHT", -14, 0)
+	S.y = S.y + 6
+	placeItem(it, 22)
+	S.y = S.y + 2
+	S.lastDir = nil
+	return it
+end
+
+local function addSystem(entry)
+	local th = Theme.Get()
+	local it = acquire()
+	it.box:Hide()
+	it.lineL:Hide()
+	it.lineR:Hide()
+	it.label:Show()
+	Theme.Font(it.label, "small")
+	it.label:SetTextColor(th.c.system[1], th.c.system[2], th.c.system[3])
+	it.label:ClearAllPoints()
+	it.label:SetPoint("TOP", it, "TOP", 0, 0)
+	it.label:SetWidth(S.width - 40)
+	it.label:SetText(entry.m)
+	local h = it.label:GetStringHeight() + 8
+	S.y = S.y + 4
+	placeItem(it, h)
+	S.lastDir = "sys"
+	return it
+end
+
+local function addMessage(entry, grouped)
+	local th = Theme.Get()
+	local pad = th.bubble
+	local c = th.c
+	local out = entry.d == "out"
+	local it = acquire()
+	it.label:Hide()
+	it.lineL:Hide()
+	it.lineR:Hide()
+	local box = it.box
+	box:Show()
+	Theme.Backdrop(box, th.bd.bubble, out and c.bubbleOut or c.bubbleIn, out and c.bubbleOutBorder or c.bubbleInBorder)
+
+	Theme.Font(it.text, "text")
+	Theme.Font(it.time, "small")
+	it.text:SetTextColor(c.bubbleText[1], c.bubbleText[2], c.bubbleText[3])
+	it.time:SetTextColor(c.timestamp[1], c.timestamp[2], c.timestamp[3])
+	local showTime = ns.db.showTimestamps ~= false
+	it.time:SetText(showTime and Util.Clock(entry.t) or "")
+
+	local frac = (ns.db.bubbleWidth or 74) / 100
+	local maxTW = math.floor(S.width * frac) - pad.padX * 2
+	it.text:SetWidth(0)
+	it.text:SetHeight(0)
+	local body = entry.m or ""
+	if entry.s and not out then
+		-- channel message: author on the first line, in class colour
+		local r, g, b = Util.ClassColor(entry.cl)
+		body = Util.Hex(r, g, b) .. entry.s .. "|r\n" .. body
+	end
+	it.text:SetText(body)
+	local nat = it.text:GetStringWidth()
+	local tw = math.min(nat + 2, maxTW)
+	it.text:SetWidth(tw)
+	local textH = it.text:GetStringHeight()
+	do
+		local _, fsz = it.text:GetFont()
+		local _, nl = body:gsub("\n", "")
+		local minH = (fsz or 12) * (nl + 1)
+		if not textH or textH < minH then
+			textH = minH
+		end
+	end
+	local timeW = showTime and it.time:GetStringWidth() or 0
+	local bw = math.max(tw, timeW) + pad.padX * 2
+	local timeH = showTime and 12 or 0
+	local bh = pad.padY + textH + (showTime and 2 or 0) + timeH + pad.padY
+
+	it.text:ClearAllPoints()
+	it.text:SetPoint("TOPLEFT", box, "TOPLEFT", pad.padX, -pad.padY)
+	it.text:SetHeight(textH + 2)
+	it.time:ClearAllPoints()
+	it.time:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -pad.padX, pad.padY)
+	it.time:SetWidth(math.max(timeW, 20))
+	box:SetSize(bw, bh)
+	box.side = out and "TOPRIGHT" or "TOPLEFT"
+	box:ClearAllPoints()
+	box:SetPoint(box.side, it, box.side, out and -8 or 8, 0)
+
+	S.y = S.y + (grouped and 3 or 7)
+	placeItem(it, bh)
+	S.lastDir = entry.d
+	ns.Links.Attach(box, (not out) and (entry.s or S.who) or nil)
+	return it, box, out
+end
+
+local function animateIn(it, box, out)
+	local th = Theme.Get().anim
+	if not Anim.Enabled() then
+		return
+	end
+	local side = box.side
+	local base = out and -8 or 8
+	local dx = out and th.slide or -th.slide
+	it:SetAlpha(0)
+	Anim.Run(box, "in", th.bubble, function(p)
+		it:SetAlpha(p)
+		box:ClearAllPoints()
+		box:SetPoint(side, it, side, base + dx * (1 - p), 0)
+	end, function()
+		it:SetAlpha(1)
+		box:ClearAllPoints()
+		box:SetPoint(side, it, side, base, 0)
+	end)
+end
+
+local function layoutEntry(entry, animate)
+	if S.lastDay ~= Util.DayKey(entry.t) then
+		S.lastDay = Util.DayKey(entry.t)
+		addDay(entry.t)
+	end
+	if entry.d == "sys" then
+		return addSystem(entry)
+	end
+	local grouped = S.lastDir == entry.d and S.lastT and (entry.t - S.lastT) < 120
+	local it, box, out = addMessage(entry, grouped)
+	S.lastT = entry.t
+	if animate then
+		animateIn(it, box, out)
+	end
+	return it
+end
+
+local function finishHeight()
+	child:SetHeight(math.max(1, S.y + 10))
+end
+
+local function scrollToBottom()
+	following = true
+	pendingBottom = 3
+end
+
+---------------------------------------------------------------- render
+function Conv.UpdateHeader()
+	local key = ns.cdb.selected
+	local c = key and ns.cdb.contacts[key]
+	if not c then
+		header:Hide()
+		return
+	end
+	header:Show()
+	if header.clear then
+		if Data.IsChannel(key) then header.clear:Show() else header.clear:Hide() end
+	end
+	if Data.IsChannel(key) then
+		header.avatar:SetTexture(key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01" or "Interface\\Icons\\INV_Misc_GroupLooking")
+		header.avatar:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local t = Theme.Get().c.title
+		header.name:SetTextColor(t[1], t[2], t[3])
+		header.name:SetText(Data.ChannelName(key))
+		if key == "@guild" then
+			header.sub:SetText(L.chan_sub_guild)
+		elseif GetNumRaidMembers and GetNumRaidMembers() > 0 then
+			header.sub:SetText(L.chan_sub_raid)
+		elseif GetNumPartyMembers and GetNumPartyMembers() > 0 then
+			header.sub:SetText(L.chan_sub_party)
+		else
+			header.sub:SetText(L.chan_none)
+		end
+		if ns.db.showAvatars ~= false then header.avatar:Show() else header.avatar:Hide() end
+		return
+	end
+	ns.ContactList.SetAvatar(header.avatar, c.class)
+	local r, g, b = Util.ClassColor(c.class)
+	header.name:SetTextColor(r, g, b)
+	header.name:SetText(c.name)
+	if ns.db.showAvatars ~= false then
+		header.avatar:Show()
+	else
+		header.avatar:Hide()
+	end
+	local cls = c.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class]
+	header.sub:SetText(cls or "")
+end
+
+function Conv.Render()
+	if not child then
+		return
+	end
+	releaseAll()
+	S.y, S.lastDay, S.lastDir, S.lastT = 0, nil, nil, nil
+	S.width = contentWidth()
+	child:SetWidth(S.width)
+	local key = ns.cdb.selected
+	local c = key and ns.cdb.contacts[key]
+	S.who = c and not Data.IsChannel(key) and c.name or nil
+	if key ~= S.key then
+		S.key = key
+		following = true
+	end
+	Conv.UpdateHeader()
+	if not c then
+		hint:SetText(L.select_hint)
+		hint:Show()
+		finishHeight()
+		return
+	end
+	local h = Data.GetHistory(key)
+	if #h == 0 then
+		hint:SetText(Data.IsChannel(key) and L.chan_empty or L.empty_chat)
+		hint:Show()
+	else
+		hint:Hide()
+		for i = 1, #h do
+			layoutEntry(h[i], false)
+		end
+	end
+	finishHeight()
+	if following then
+		scrollToBottom()
+	else
+		-- keep the user's reading position
+		local keep = scroll:GetVerticalScroll() or 0
+		pendingBottom = 0
+		scroll:UpdateScrollChildRect()
+		programmatic = true
+		scroll:SetVerticalScroll(math.min(keep, scroll:GetVerticalScrollRange() or 0))
+		programmatic = false
+	end
+end
+
+local function onMessage(key, entry)
+	if key ~= ns.cdb.selected or not ns.Window.frame:IsShown() then
+		return
+	end
+	hint:Hide()
+	layoutEntry(entry, true)
+	finishHeight()
+	if following or entry.d == "out" then
+		scrollToBottom()
+	end
+	if entry.d == "in" then
+		Data.MarkRead(key)
+	end
+	Conv.UpdateHeader()
+end
+
+---------------------------------------------------------------- build
+local function build()
+	local right = ns.Window.right
+
+	header = CreateFrame("Frame", nil, right)
+	header:SetPoint("TOPLEFT", right, "TOPLEFT", 4, -4)
+	header:SetPoint("TOPRIGHT", right, "TOPRIGHT", -4, -4)
+	header:SetHeight(40)
+	header.avatar = header:CreateTexture(nil, "ARTWORK")
+	header.avatar:SetSize(30, 30)
+	header.avatar:SetPoint("LEFT", header, "LEFT", 8, 0)
+	header.name = ns.Theme.Text(header, "ARTWORK")
+	header.name:SetPoint("TOPLEFT", header.avatar, "TOPRIGHT", 8, 1)
+	header.name:SetJustifyH("LEFT")
+	header.sub = ns.Theme.Text(header, "ARTWORK")
+	header.sub:SetPoint("BOTTOMLEFT", header.avatar, "BOTTOMRIGHT", 8, -1)
+	local sep = right:CreateTexture(nil, "ARTWORK")
+	sep:SetHeight(1)
+	sep:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -46)
+	sep:SetPoint("TOPRIGHT", right, "TOPRIGHT", -8, -46)
+	Theme.Bind(function(t)
+		Theme.Fill(sep, t.c.separator)
+		header.name:SetFont(t.font, 16, "")
+		header.sub:SetFont(t.font, 11, "")
+		header.sub:SetTextColor(t.c.muted[1], t.c.muted[2], t.c.muted[3])
+	end)
+	header.clear = Widgets.Button(header, {
+		w = 26, h = 24, text = "x", icon = Theme.MEDIA .. "remove", kind = "ghost", tip = L.clear_history, tipAnchor = "ANCHOR_LEFT",
+		onClick = function()
+			local key = ns.cdb.selected
+			if not key or not Data.IsChannel(key) then
+				return
+			end
+			ns.Prompt.Show({
+				text = string.format(L.clear_confirm, Data.ChannelName(key)),
+				onAccept = function()
+					Data.ClearChannel(key)
+				end,
+			})
+		end,
+	})
+	header.clear:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+	header.clear:Hide()
+	header:Hide()
+
+	holder, scroll, child = Widgets.ScrollFrame(right, "WotlkMessengerChatScroll")
+	holder:SetPoint("TOPLEFT", right, "TOPLEFT", 4, -50)
+	holder:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -3, 50)
+	child:SetSize(300, 1)
+
+	hint = ns.Theme.Text(right, "ARTWORK")
+	hint:SetPoint("CENTER", holder, "CENTER", 0, 0)
+	hint:SetWidth(260)
+	Theme.Bind(function(t)
+		hint:SetFont(t.font, 13, "")
+		hint:SetTextColor(t.c.muted[1], t.c.muted[2], t.c.muted[3])
+	end)
+
+	local driver = CreateFrame("Frame", nil, right)
+	driver:SetScript("OnUpdate", function(_, elapsed)
+		if relayoutAt then
+			relayoutAt = relayoutAt - elapsed
+			if relayoutAt <= 0 then
+				relayoutAt = nil
+				if ns.Window.frame:IsShown() then
+					Conv.Render()
+				end
+			end
+		end
+		if pendingBottom > 0 then
+			pendingBottom = pendingBottom - 1
+			if following then
+				scroll:UpdateScrollChildRect()
+				programmatic = true
+				scroll:SetVerticalScroll(scroll:GetVerticalScrollRange() or 0)
+				programmatic = false
+			end
+		end
+	end)
+	-- smart autoscroll: user scrolling up pauses it, reaching the bottom resumes it
+	scroll:HookScript("OnVerticalScroll", function(self, offset)
+		if programmatic then
+			return
+		end
+		offset = offset or self:GetVerticalScroll() or 0
+		local range = self:GetVerticalScrollRange() or 0
+		following = offset >= range - 6
+	end)
+	scroll.onResize = function(w)
+		if w and S.width and math.abs(w - S.width) > 1 then
+			relayoutAt = 0.08
+		end
+	end
+
+	Conv.Render()
+end
+
+ns.On("WINDOW_BUILT", build)
+ns.On("MESSAGE", onMessage)
+ns.On("SELECTION_CHANGED", function()
+	if child and ns.Window.frame:IsShown() then
+		Conv.Render()
+	end
+end)
+ns.On("WINDOW_SHOWN", function()
+	Conv.Render()
+end)
+ns.On("SETTING_CHANGED", function(key)
+	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" then
+		if child and ns.Window.frame:IsShown() then
+			Conv.Render()
+		end
+	end
+end)
+ns.On("THEME_CHANGED", function()
+	if child and ns.Window.frame:IsShown() then
+		Conv.Render()
+	end
+end)
+ns.On("CONTACT_REMOVED", function()
+	if child and ns.Window.frame:IsShown() then
+		Conv.Render()
+	end
+end)
