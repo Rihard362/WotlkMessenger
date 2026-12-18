@@ -5,7 +5,6 @@
 
 <p align="center">
   <img src="screenshots/group-chat.png" alt="Чат группы / рейда" width="48%">
-  <img src="screenshots/guild-chat.png" alt="Чат гильдии" width="48%">
 </p>
 <p align="center">
   <img src="screenshots/settings.png" alt="Настройки" width="60%">
