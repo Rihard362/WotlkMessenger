@@ -159,3 +159,58 @@ function Util.Preview(text)
 	text = text:gsub("|T.-|t", ""):gsub("[\r\n]+", " ")
 	return text
 end
+
+
+---------------------------------------------------------------- URL detection
+-- Wraps web addresses in a custom |Hurl:...|h link (existing |H links are left alone).
+local TLDS = {}
+for t in ("com ru net org io gg tv su ua by kz info xyz club online site pro app dev ly gl cc us uk de fr pl me edu gov"):gmatch("%a+") do
+	TLDS[t] = true
+end
+
+local function isUrl(core)
+	if core:match("^[Hh][Tt][Tt][Pp][Ss]?://[%w]") or core:match("^[Ww][Ww][Ww]%.[%w%-]+%.%a%a") then
+		return true
+	end
+	local host = core:match("^([%w%-%.]+)")
+	if not host or host:find("%.%.") or not host:find(".", 1, true) or host:find("^[%.%-]") then
+		return false
+	end
+	local rest = core:sub(#host + 1)
+	local tld = host:match("%.(%a+)$")
+	return tld ~= nil and TLDS[tld:lower()] == true and (rest == "" or rest:match("^[/:?#]") ~= nil)
+end
+
+local function linkifyPiece(piece)
+	return (piece:gsub("%S+", function(tok)
+		if tok:find("|", 1, true) then
+			return nil
+		end
+		local lead, core, trail = tok:match("^([%(%[<\"']*)(.-)([%)%]>\"'%.,;:!%?]*)$")
+		if not core or #core < 4 or not isUrl(core) then
+			return nil
+		end
+		local shown = core
+		if #shown > 48 then
+			shown = shown:sub(1, 45) .. "..."
+		end
+		return lead .. "|cff5aa9ff|Hurl:" .. core .. "|h" .. shown .. "|h|r" .. trail
+	end))
+end
+
+function Util.Linkify(text)
+	if not text or not text:find("[%./]") then
+		return text
+	end
+	local out, pos = {}, 1
+	while true do
+		local s, e = text:find("|H.-|h.-|h", pos)
+		out[#out + 1] = linkifyPiece(text:sub(pos, (s or (#text + 1)) - 1))
+		if not s then
+			break
+		end
+		out[#out + 1] = text:sub(s, e)
+		pos = e + 1
+	end
+	return table.concat(out)
+end

@@ -135,7 +135,7 @@ local function addMessage(entry, grouped)
 	local maxTW = math.floor(S.width * frac) - pad.padX * 2
 	it.text:SetWidth(0)
 	it.text:SetHeight(0)
-	local body = entry.m or ""
+	local body = Util.Linkify(entry.m or "")
 	if entry.s and not out then
 		-- channel message: author on the first line, in class colour
 		local r, g, b = Util.ClassColor(entry.cl)

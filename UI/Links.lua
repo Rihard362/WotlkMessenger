@@ -241,6 +241,13 @@ end
 local TOOLTIP_TYPES = { item = true, spell = true, quest = true, achievement = true, enchant = true, talent = true, trade = true, glyph = true, unit = true }
 
 local function showTip(owner, data)
+	if data:sub(1, 4) == "url:" then
+		GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+		GameTooltip:AddLine(data:sub(5), 0.35, 0.66, 1, true)
+		GameTooltip:AddLine(ns.L.url_tip, 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+		return
+	end
 	local kind = data:match("^(%a+):")
 	if kind and TOOLTIP_TYPES[kind] then
 		GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
@@ -281,6 +288,12 @@ end
 
 -- Click on a link: player links open our conversation, everything else goes to the default handler.
 function Links.Activate(data, text, button)
+	if data:sub(1, 4) == "url:" then
+		if ns.Prompt and ns.Prompt.ShowCopy then
+			ns.Prompt.ShowCopy(data:sub(5))
+		end
+		return
+	end
 	local kind, name = data:match("^(%a+):([^:]+)")
 	if kind == "player" and name then
 		if ns.OpenConversation then

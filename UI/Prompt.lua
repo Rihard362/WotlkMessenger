@@ -48,6 +48,13 @@ local function build()
 		f:Hide()
 	end)
 	f.edit = eb
+	eb:HookScript("OnTextChanged", function(self)
+		local keep = self.copyText
+		if keep and self:GetText() ~= keep then
+			self:SetText(keep)
+			self:HighlightText()
+		end
+	end)
 
 	f.ok = Widgets.Button(f, { name = "WotlkMessengerPromptOK", text = L.accept, w = 110, h = 26, kind = "accent", onClick = function()
 		f.accept()
@@ -88,6 +95,11 @@ function Prompt.Show(opts)
 	frame = frame or build()
 	frame.text:SetText(opts.text or "")
 	frame.onAccept = opts.onAccept
+	frame.edit.copyText = nil
+	frame.edit:SetMaxLetters(48)
+	frame:SetWidth(330)
+	frame.text:SetWidth(290)
+	frame.edit:SetWidth(230)
 	if opts.edit then
 		frame.edit:SetText("")
 		frame.edit:Show()
@@ -99,4 +111,25 @@ function Prompt.Show(opts)
 		frame:SetHeight(120)
 	end
 	frame:Show()
+end
+
+-- 3.3.5a has no clipboard API: show the address selected in an edit box, the user presses Ctrl+C
+function Prompt.ShowCopy(url)
+	frame = frame or build()
+	frame.text:SetText(L.url_copy)
+	frame.onAccept = nil
+	frame.edit.copyText = nil
+	frame.edit:SetMaxLetters(0)
+	frame:SetWidth(430)
+	frame.text:SetWidth(390)
+	frame.edit:SetWidth(380)
+	frame.edit:SetText(url)
+	frame.edit.copyText = url
+	frame.edit:Show()
+	frame.edit:ClearAllPoints()
+	frame.edit:SetPoint("TOP", frame.text, "BOTTOM", 0, -12)
+	frame:SetHeight(150)
+	frame:Show()
+	frame.edit:SetFocus()
+	frame.edit:HighlightText()
 end
