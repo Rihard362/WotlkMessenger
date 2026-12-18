@@ -28,9 +28,10 @@
 
 ## Установка
 
-1. Скачайте репозиторий (Code → Download ZIP).
-2. Папку `WotlkMessenger` положите в `World of Warcraft\Interface\AddOns\`.
-3. Перезапустите клиент.
+1. Откройте [Releases](https://github.com/Rihard362/WotlkMessenger/releases/latest) и скачайте архив `WotlkMessenger-v*.zip` (не «Source code»).
+2. Распакуйте его: внутри папка `WotlkMessenger`.
+3. Положите папку `WotlkMessenger` в `World of Warcraft\Interface\AddOns\`.
+4. Перезапустите клиент.
 
 ## Команды
 
