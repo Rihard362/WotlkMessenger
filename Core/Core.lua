@@ -72,6 +72,7 @@ local DEFAULTS_GLOBAL = {
 	bubbleWidth = 74, -- % of the transcript width
 	showTimestamps = true,
 	showAvatars = true,
+	showPresence = true,
 	animations = true,
 	-- behaviour
 	autoFocus = true,

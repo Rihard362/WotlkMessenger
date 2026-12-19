@@ -110,6 +110,7 @@ f:SetScript("OnEvent", function(_, event, msg, sender, _, _, target, _, _, _, _,
 			return
 		end
 		Data.AddMessage(sender, "in", msg, classFromGUID(guid), sender)
+		if ns.Presence then ns.Presence.Set(sender, "on") end
 		if ChatEdit_SetLastTellTarget then
 			pcall(ChatEdit_SetLastTellTarget, sender)
 		end
@@ -131,12 +132,14 @@ f:SetScript("OnEvent", function(_, event, msg, sender, _, _, target, _, _, _, _,
 		if sender == "" or ns.db.showAutoReplies == false then
 			return
 		end
+		if ns.Presence then ns.Presence.Set(sender, event == "CHAT_MSG_AFK" and "afk" or "dnd") end
 		local tag = event == "CHAT_MSG_AFK" and L.afk or L.dnd
 		Data.AddMessage(sender, "in", "|cffaaaaaa<" .. tag .. ">|r " .. tostring(msg), classFromGUID(guid), sender)
 		notifyHidden()
 	elseif event == "CHAT_MSG_SYSTEM" then
 		if notFoundPattern and type(msg) == "string" then
 			local who = msg:match(notFoundPattern)
+			if who and ns.Presence then ns.Presence.Set(who, "off") end
 			if who and ns.db.showOfflineNotice ~= false and Data.GetContact(who) then
 				Data.AddMessage(who, "sys", L.offline)
 			end

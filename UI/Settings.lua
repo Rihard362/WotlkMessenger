@@ -162,6 +162,7 @@ local PAGES = {
 			a.header("sec_chat")
 			a.toggle("showTimestamps")
 			a.toggle("showAvatars")
+			a.toggle("showPresence")
 			a.toggle("animations")
 		end,
 	},

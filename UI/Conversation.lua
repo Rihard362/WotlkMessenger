@@ -236,6 +236,7 @@ function Conv.UpdateHeader()
 		if Data.IsChannel(key) then header.clear:Show() else header.clear:Hide() end
 	end
 	if Data.IsChannel(key) then
+		if header.dot then header.dot:Hide(); header.dot.ring:Hide() end
 		header.avatar:SetTexture(key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01" or "Interface\\Icons\\INV_Misc_GroupLooking")
 		header.avatar:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		local t = Theme.Get().c.title
@@ -254,6 +255,12 @@ function Conv.UpdateHeader()
 		return
 	end
 	ns.ContactList.SetAvatar(header.avatar, c.class)
+	if not header.dot then
+		header.dot = ns.ContactList.MakeDot(header, 11)
+	end
+	local st = ns.ContactList.SetDot(header.dot, c.name, false)
+	ns.ContactList.PlaceDot(header.dot, header.avatar, "CENTER", "BOTTOMRIGHT", -2, 2)
+	if ns.db.showAvatars == false then header.dot:Hide(); header.dot.ring:Hide() end
 	local r, g, b = Util.ClassColor(c.class)
 	header.name:SetTextColor(r, g, b)
 	header.name:SetText(c.name)
@@ -263,7 +270,12 @@ function Conv.UpdateHeader()
 		header.avatar:Hide()
 	end
 	local cls = c.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class]
-	header.sub:SetText(cls or "")
+	local stText = st and L["st_" .. st]
+	if stText and cls then
+		header.sub:SetText(cls .. "  |  " .. stText)
+	else
+		header.sub:SetText(stText or cls or "")
+	end
 end
 
 function Conv.Render()
@@ -450,5 +462,10 @@ end)
 ns.On("CONTACT_REMOVED", function()
 	if child and ns.Window.frame:IsShown() then
 		Conv.Render()
+	end
+end)
+ns.On("PRESENCE_CHANGED", function()
+	if header and ns.cdb.selected then
+		Conv.UpdateHeader()
 	end
 end)

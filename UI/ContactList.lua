@@ -26,6 +26,44 @@ local function setAvatar(tex, classFile)
 end
 CL.SetAvatar = setAvatar
 
+-- presence dot: green = online, yellow = away, red = busy, grey = offline, hidden = unknown
+local DOT = "Interface\\AddOns\\" .. ADDON .. "\\Media\\dot"
+local DOT_COLOR = {
+	on = { 0.2, 0.85, 0.3 }, afk = { 1, 0.8, 0.1 }, dnd = { 0.9, 0.25, 0.25 }, off = { 0.55, 0.55, 0.55 },
+}
+function CL.MakeDot(parent, size)
+	local ring = parent:CreateTexture(nil, "OVERLAY", nil, 6)
+	ring:SetTexture(DOT)
+	ring:SetVertexColor(0, 0, 0, 0.9)
+	local dot = parent:CreateTexture(nil, "OVERLAY", nil, 7)
+	dot:SetTexture(DOT)
+	dot.ring = ring
+	dot.size = size
+	return dot
+end
+function CL.PlaceDot(dot, anchor, point, rel, x, y)
+	dot.ring:SetSize(dot.size + 3, dot.size + 3)
+	dot:SetSize(dot.size, dot.size)
+	dot:ClearAllPoints()
+	dot:SetPoint(point, anchor, rel, x, y)
+	dot.ring:ClearAllPoints()
+	dot.ring:SetPoint("CENTER", dot, "CENTER", 0, 0)
+end
+-- returns the status that was applied (or nil)
+function CL.SetDot(dot, name, isChannel)
+	local s = (not isChannel) and ns.Presence and ns.Presence.Get(name) or nil
+	local c = s and DOT_COLOR[s]
+	if c then
+		dot:SetVertexColor(c[1], c[2], c[3], 1)
+		dot:Show()
+		dot.ring:Show()
+	else
+		dot:Hide()
+		dot.ring:Hide()
+	end
+	return s
+end
+
 ---------------------------------------------------------------- context menu
 local function initMenu(self, level)
 	local key = menu.targetKey
@@ -123,6 +161,7 @@ local function createRow(i)
 	row.avatar:SetSize(32, 32)
 	row.avatar:SetPoint("LEFT", row, "LEFT", 9, 0)
 
+	row.dot = CL.MakeDot(row, 9)
 	row.time = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	row.time:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -9)
 	row.time:SetJustifyH("RIGHT")
@@ -178,8 +217,19 @@ local function applyRow(row, entry, selected)
 	else
 		row.avatar:Hide()
 	end
+	local isChan = Data.IsChannel(entry.key)
+	local st = CL.SetDot(row.dot, c.name, isChan)
+	if showAvatar then
+		CL.PlaceDot(row.dot, row.avatar, "CENTER", "BOTTOMRIGHT", -2, 2)
+	else
+		CL.PlaceDot(row.dot, row, "LEFT", "LEFT", 6, 6)
+	end
+	if row.avatar.SetDesaturated then
+		row.avatar:SetDesaturated(st == "off")
+	end
+	row.avatar:SetAlpha(st == "off" and 0.65 or 1)
 	row.name:ClearAllPoints()
-	row.name:SetPoint("TOPLEFT", row, "TOPLEFT", showAvatar and 49 or 12, -9)
+	row.name:SetPoint("TOPLEFT", row, "TOPLEFT", showAvatar and 49 or 14, -9)
 	row.name:SetPoint("RIGHT", row.time, "LEFT", -4, 0)
 	local r, g, b = Util.ClassColor(c.class)
 	row.name:SetTextColor(r, g, b)
@@ -193,7 +243,7 @@ local function applyRow(row, entry, selected)
 	end
 	row.preview:SetText(text)
 	row.preview:ClearAllPoints()
-	row.preview:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", showAvatar and 49 or 12, 9)
+	row.preview:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", showAvatar and 49 or 14, 9)
 	local previewW = row:GetWidth() - (showAvatar and 49 or 12) - 10
 	if unread > 0 then
 		row.badge.text:SetText(unread > 99 and "99+" or tostring(unread))
@@ -411,7 +461,7 @@ local function build()
 end
 
 ns.On("WINDOW_BUILT", build)
-for _, e in ipairs({ "MESSAGE", "CONTACT_ADDED", "CONTACT_REMOVED", "CONTACT_CHANGED", "UNREAD_CHANGED", "SELECTION_CHANGED", "THEME_CHANGED", "WINDOW_RESIZED" }) do
+for _, e in ipairs({ "MESSAGE", "CONTACT_ADDED", "CONTACT_REMOVED", "CONTACT_CHANGED", "UNREAD_CHANGED", "SELECTION_CHANGED", "THEME_CHANGED", "WINDOW_RESIZED", "PRESENCE_CHANGED" }) do
 	ns.On(e, CL.Dirty)
 end
 ns.On("SETTING_CHANGED", function(key)

@@ -88,6 +88,11 @@ local enUS = {
 	opt_bubbleWidth = "Bubble width",
 	opt_showTimestamps = "Show message time",
 	opt_showAvatars = "Show class icons",
+	opt_showPresence = "Show online status",
+	st_on = "Online",
+	st_off = "Offline",
+	st_afk = "Away",
+	st_dnd = "Busy",
 	opt_animations = "Animations",
 
 	opt_sound = "Sound for whispers hidden from chat",
@@ -219,6 +224,11 @@ local ruRU = {
 	opt_bubbleWidth = "Ширина пузырей",
 	opt_showTimestamps = "Показывать время сообщений",
 	opt_showAvatars = "Показывать иконки классов",
+	opt_showPresence = "Показывать статус «в сети»",
+	st_on = "В сети",
+	st_off = "Не в сети",
+	st_afk = "Отошёл",
+	st_dnd = "Не беспокоить",
 	opt_animations = "Анимации",
 
 	opt_sound = "Звук для шёпота, скрытого из чата",
