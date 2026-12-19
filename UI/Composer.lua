@@ -117,6 +117,23 @@ ns.On("SELECTION_CHANGED", function()
 	C.Focus(true)
 end)
 
+-- Blizzard code (quest log, achievements, ...) only inserts links when a chat edit box is "active";
+-- while our input box has the keyboard focus we report it as the active one, otherwise
+-- shift+click on a quest would untrack it instead of linking it.
+if ChatEdit_GetActiveWindow then
+	local origActive = ChatEdit_GetActiveWindow
+	ChatEdit_GetActiveWindow = function(...)
+		local res = origActive(...)
+		if res then
+			return res
+		end
+		if edit and edit:IsVisible() and GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() == edit then
+			return edit
+		end
+		return nil
+	end
+end
+
 -- shift+click on items/spells/quests anywhere in the UI: insert into our input box when it is focused
 if ChatEdit_InsertLink then
 	local orig = ChatEdit_InsertLink
