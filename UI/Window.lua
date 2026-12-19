@@ -272,16 +272,42 @@ local function build()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	-- Resizing is done by hand: the built-in StartSizing jumps (the width suddenly grows) when the
+	-- window is anchored to its centre or scaled. The window is pinned by its top-left corner and
+	-- follows the cursor, clamped to the allowed size.
+	local sizing
 	grip:SetScript("OnMouseDown", function()
-		if not db.lockWindow then
-			f:StartSizing("BOTTOMRIGHT")
+		if db.lockWindow then
+			return
 		end
+		local left, top = f:GetLeft(), f:GetTop()
+		if left and top then
+			f:ClearAllPoints()
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
+		local cx, cy = GetCursorPosition()
+		sizing = { x = cx, y = cy, w = f:GetWidth(), h = f:GetHeight(), scale = f:GetEffectiveScale() }
+	end)
+	grip:SetScript("OnUpdate", function()
+		if not sizing then
+			return
+		end
+		local cx, cy = GetCursorPosition()
+		local w = sizing.w + (cx - sizing.x) / sizing.scale
+		local h = sizing.h + (sizing.y - cy) / sizing.scale
+		f:SetSize(math.max(MIN_W, math.min(MAX_W, w)), math.max(MIN_H, math.min(MAX_H, h)))
 	end)
 	grip:SetScript("OnMouseUp", function()
-		f:StopMovingOrSizing()
+		if not sizing then
+			return
+		end
+		sizing = nil
 		db.window.w, db.window.h = math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)
 		savePosition(f)
 		ns.Fire("WINDOW_RESIZED")
+	end)
+	grip:SetScript("OnHide", function()
+		sizing = nil
 	end)
 	W.grip = grip
 
@@ -376,7 +402,8 @@ function W.Toggle()
 end
 
 function ns.OpenConversation(name, focus)
-	local c, key = Data.EnsureContact(name)
+	-- no contact is created here: it appears with the first message
+	local c, key = Data.Draft(name)
 	if not c then
 		return
 	end

@@ -50,8 +50,9 @@ local DEFAULTS_GLOBAL = {
 	showAutoReplies = true,
 	showOfflineNotice = true,
 	-- channels (extra tabs under the dialog list)
-	chanGroup = false,
-	chanGuild = false,
+	chanGroup = true,
+	chanGuild = true,
+	guildOnlyOnline = true, -- guild tab lists only members that are online
 	-- notifications
 	sound = true, -- our own sound for whispers hidden from chat
 	soundName = "TellMessage",
@@ -59,8 +60,8 @@ local DEFAULTS_GLOBAL = {
 	chatNotice = false,
 	flashTaskbar = false,
 	-- general
-	maxHistory = 300, -- messages kept per conversation
-	maxConversations = 100,
+	maxHistory = 0, -- messages kept per conversation, 0 = all of them
+	maxConversations = 500,
 	clearOnLogout = false,
 	time24 = true,
 	language = "auto",
@@ -91,6 +92,7 @@ local DEFAULTS_GLOBAL = {
 	filterEnabled = false,
 	filterWords = "",
 	blockedCount = 0,
+	dbVersion = 0,
 	window = { w = 700, h = 470 },
 }
 
@@ -123,6 +125,28 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 		WotlkMessengerCharDB = merge(type(WotlkMessengerCharDB) == "table" and WotlkMessengerCharDB or {}, DEFAULTS_CHAR)
 		ns.db = WotlkMessengerDB
 		ns.cdb = WotlkMessengerCharDB
+		-- 0.8.0: channel tabs are on by default now (they used to be saved as "off" by older versions)
+		if (ns.db.dbVersion or 0) < 1 then
+			ns.db.chanGroup, ns.db.chanGuild = true, true
+			ns.db.dbVersion = 1
+		end
+		-- 0.8.0: the whole history is kept and more conversations are allowed (the old defaults were 300 / 100)
+		if (ns.db.dbVersion or 0) < 2 then
+			if ns.db.maxHistory == 300 then ns.db.maxHistory = 0 end
+			if ns.db.maxConversations == 100 then ns.db.maxConversations = 500 end
+			ns.db.dbVersion = 2
+		end
+		-- 0.8.0: conversations that never had a message (opened from the rosters) are not contacts
+		for key, c in pairs(ns.cdb.contacts) do
+			local h = ns.cdb.history[key]
+			if key:sub(1, 1) ~= "@" and (not h or #h == 0) then
+				ns.cdb.contacts[key] = nil
+				ns.cdb.history[key] = nil
+			end
+		end
+		if ns.cdb.selected and not ns.cdb.contacts[ns.cdb.selected] and ns.cdb.selected:sub(1, 1) ~= "@" then
+			ns.cdb.selected = nil
+		end
 		ns.ready = true
 		ns.Fire("DB_READY")
 	elseif event == "PLAYER_LOGIN" then

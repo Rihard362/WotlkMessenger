@@ -197,7 +197,10 @@ local function animateIn(it, box, out)
 	end)
 end
 
-local function layoutEntry(entry, animate)
+local function layoutEntry(entry, animate, idx)
+	if idx then
+		S.ys[idx] = S.y
+	end
 	if S.lastDay ~= Util.DayKey(entry.t) then
 		S.lastDay = Util.DayKey(entry.t)
 		addDay(entry.t)
@@ -226,7 +229,7 @@ end
 ---------------------------------------------------------------- render
 function Conv.UpdateHeader()
 	local key = ns.cdb.selected
-	local c = key and ns.cdb.contacts[key]
+	local c = Data.Lookup(key)
 	if not c then
 		header:Hide()
 		return
@@ -278,21 +281,67 @@ function Conv.UpdateHeader()
 	end
 end
 
-function Conv.Render()
+-- Only a window of the history is drawn: the newest PAGE messages first, older/newer pages are
+-- loaded while scrolling and the ones that are far away are dropped again (at most MAXW stay).
+local PAGE, MAXW = 50, 150
+
+-- which entry is at the top of the viewport and how far it is scrolled
+local function captureAnchor()
+	if not S.first or not S.ys then
+		return nil
+	end
+	local y = scroll:GetVerticalScroll() or 0
+	local best
+	for idx = S.first, S.last do
+		local ey = S.ys[idx]
+		if ey and ey <= y then
+			best = idx
+		else
+			break
+		end
+	end
+	if best then
+		return { idx = best, off = y - S.ys[best] }
+	end
+end
+
+function Conv.Render(anchor)
 	if not child then
 		return
 	end
+	local key = ns.cdb.selected
+	local c = Data.Lookup(key)
+	local h = c and Data.GetHistory(key) or {}
+	local n = #h
+	if key ~= S.key then
+		S.key = key
+		S.first, S.last = nil, nil
+		following = true
+		anchor = nil
+	end
+	if not anchor and not following then
+		anchor = captureAnchor()
+	end
+	-- the window of drawn messages
+	if not S.first then
+		S.last = n
+		S.first = math.max(1, n - PAGE + 1)
+	elseif following then
+		S.last = n
+		if n - S.first + 1 > MAXW + PAGE then
+			S.first = math.max(1, n - PAGE * 2 + 1)
+		end
+		S.first = math.min(S.first, math.max(1, n))
+	else
+		S.last = math.min(S.last, n)
+		S.first = math.min(S.first, math.max(1, S.last))
+	end
 	releaseAll()
+	S.ys = {}
 	S.y, S.lastDay, S.lastDir, S.lastT = 0, nil, nil, nil
 	S.width = contentWidth()
 	child:SetWidth(S.width)
-	local key = ns.cdb.selected
-	local c = key and ns.cdb.contacts[key]
 	S.who = c and not Data.IsChannel(key) and c.name or nil
-	if key ~= S.key then
-		S.key = key
-		following = true
-	end
 	Conv.UpdateHeader()
 	if not c then
 		hint:SetText(L.select_hint)
@@ -300,39 +349,86 @@ function Conv.Render()
 		finishHeight()
 		return
 	end
-	local h = Data.GetHistory(key)
-	if #h == 0 then
+	if n == 0 then
 		hint:SetText(Data.IsChannel(key) and L.chan_empty or L.empty_chat)
 		hint:Show()
 	else
 		hint:Hide()
-		for i = 1, #h do
-			layoutEntry(h[i], false)
+		for i = S.first, S.last do
+			layoutEntry(h[i], false, i)
 		end
 	end
 	finishHeight()
 	if following then
 		scrollToBottom()
 	else
-		-- keep the user's reading position
-		local keep = scroll:GetVerticalScroll() or 0
 		pendingBottom = 0
 		scroll:UpdateScrollChildRect()
+		local target
+		if anchor and S.ys[anchor.idx] then
+			target = S.ys[anchor.idx] + anchor.off
+		else
+			target = scroll:GetVerticalScroll() or 0
+		end
 		programmatic = true
-		scroll:SetVerticalScroll(math.min(keep, scroll:GetVerticalScrollRange() or 0))
+		scroll:SetVerticalScroll(math.max(0, math.min(target, scroll:GetVerticalScrollRange() or 0)))
 		programmatic = false
 	end
+end
+
+function Conv.Window()
+	return S.first, S.last
+end
+
+local function loadOlder()
+	local key = ns.cdb.selected
+	if not S.first or S.first <= 1 then
+		return
+	end
+	local anchor = captureAnchor()
+	S.first = math.max(1, S.first - PAGE)
+	if S.last - S.first + 1 > MAXW then
+		S.last = S.first + MAXW - 1
+	end
+	Conv.Render(anchor)
+end
+
+local function loadNewer()
+	local key = ns.cdb.selected
+	local n = key and #Data.GetHistory(key) or 0
+	if not S.last or S.last >= n then
+		return
+	end
+	local anchor = captureAnchor()
+	S.last = math.min(n, S.last + PAGE)
+	if S.last - S.first + 1 > MAXW then
+		S.first = S.last - MAXW + 1
+	end
+	Conv.Render(anchor)
 end
 
 local function onMessage(key, entry)
 	if key ~= ns.cdb.selected or not ns.Window.frame:IsShown() then
 		return
 	end
-	hint:Hide()
-	layoutEntry(entry, true)
-	finishHeight()
-	if following or entry.d == "out" then
-		scrollToBottom()
+	local n = #Data.GetHistory(key)
+	-- the new message is drawn only when the end of the history is on screen; otherwise it is
+	-- loaded when the user scrolls down to it
+	if S.last and S.last >= n - 1 then
+		hint:Hide()
+		S.last = n
+		layoutEntry(entry, true, n)
+		finishHeight()
+		if following or entry.d == "out" then
+			following = true
+			scrollToBottom()
+		end
+		if S.last - S.first + 1 > MAXW + PAGE and following then
+			Conv.Render()
+		end
+	elseif entry.d == "out" then
+		following = true
+		Conv.Render()
 	end
 	if entry.d == "in" then
 		Data.MarkRead(key)
@@ -426,7 +522,14 @@ local function build()
 		end
 		offset = offset or self:GetVerticalScroll() or 0
 		local range = self:GetVerticalScrollRange() or 0
-		following = offset >= range - 6
+		local key = ns.cdb.selected
+		local atTail = not S.last or S.last >= (key and #Data.GetHistory(key) or 0)
+		following = atTail and offset >= range - 6
+		if offset < 100 then
+			loadOlder()
+		elseif offset > range - 100 and not atTail then
+			loadNewer()
+		end
 	end)
 	scroll.onResize = function(w)
 		if w and S.width and math.abs(w - S.width) > 1 then

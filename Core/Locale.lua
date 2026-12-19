@@ -45,7 +45,9 @@ local enUS = {
 	nav_channels = "Channels", sec_channels = "Channel tabs",
 	opt_chanGroup = "Group / raid tab", tip_chanGroup = "Adds a tab under the dialog list that shows party and raid chat and lets you write to it.",
 	opt_chanGuild = "Guild tab", tip_chanGuild = "Adds a tab under the dialog list that shows guild chat and lets you write to it.",
-	note_channels = "Tabs are off by default. Messages are stored per character, like whispers.",
+	note_channels = "Messages are stored per character, like whispers.",
+	opt_guildOnlyOnline = "Guild tab: online members only", tip_guildOnlyOnline = "Hides offline guild members in the guild list. Turn off to show everyone (online first).",
+	roster_loading = "Loading", roster_none_online = "Nobody is online.",
 	chan_group = "Group / Raid", chan_guild = "Guild", tab_group = "Group", tab_guild = "Guild",
 	chan_sub_party = "Party chat", chan_sub_raid = "Raid chat", chan_sub_guild = "Guild chat", chan_none = "You are not in a group",
 	chan_empty = "No messages yet. Write below to talk to the channel.",
@@ -65,7 +67,8 @@ local enUS = {
 	sec_incoming = "Incoming and outgoing", sec_special = "Special messages", sec_window = "Window",
 	sec_input = "Input", sec_rules = "Rules", sec_look = "Look", sec_position = "Position",
 
-	opt_maxHistory = "Messages per conversation",
+	size_warn = "The message history of this character takes about %s MB (%d messages); a large history can slow down logging in. Nothing is deleted automatically. If you want to free space, delete old conversations (right click on a conversation) or set a message limit in Settings.",
+	opt_maxHistory = "Messages per conversation", unlimited = "Unlimited",
 	opt_maxConversations = "Maximum conversations",
 	opt_clearOnLogout = "Clear history on logout",
 	tip_clearOnLogout = "Deletes all conversations and contacts of this character when you log out.",
@@ -73,6 +76,8 @@ local enUS = {
 	opt_language = "Interface language",
 	lang_auto = "Auto",
 	note_reload = "Language changes apply after reloading the interface.",
+	opt_bindToggle = "Hotkey: open / close the messenger", tip_bindToggle = "Click the button, then press a key or a combination. Esc cancels.",
+	bind_none = "Not set", bind_press = "Press a key...", opt_bindClear = "Clear the hotkey", bind_clear = "Clear",
 	opt_reload = "Reload the interface now",
 	reload_ui = "Reload UI",
 	opt_clearAll = "Delete all conversations",
@@ -89,6 +94,8 @@ local enUS = {
 	opt_showTimestamps = "Show message time",
 	opt_showAvatars = "Show class icons",
 	opt_showPresence = "Show online status",
+	tab_contacts = "Contacts",
+	roster_level = "Level %d",
 	st_on = "Online",
 	st_off = "Offline",
 	st_afk = "Away",
@@ -181,7 +188,9 @@ local ruRU = {
 	nav_channels = "Каналы", sec_channels = "Вкладки каналов",
 	opt_chanGroup = "Вкладка «Группа / Рейд»", tip_chanGroup = "Добавляет под списком диалогов вкладку с чатом группы и рейда, в которую можно писать.",
 	opt_chanGuild = "Вкладка «Гильдия»", tip_chanGuild = "Добавляет под списком диалогов вкладку с чатом гильдии, в которую можно писать.",
-	note_channels = "По умолчанию вкладки выключены. Сообщения хранятся отдельно для каждого персонажа, как и шёпот.",
+	note_channels = "Сообщения хранятся отдельно для каждого персонажа, как и шёпот.",
+	opt_guildOnlyOnline = "Вкладка гильдии: только онлайн", tip_guildOnlyOnline = "Скрывает в списке гильдии игроков, которых нет в сети. Выключите, чтобы видеть всех (сначала онлайн).",
+	roster_loading = "Загрузка", roster_none_online = "Никого нет в сети.",
 	chan_group = "Группа / Рейд", chan_guild = "Гильдия", tab_group = "Группа", tab_guild = "Гильдия",
 	chan_sub_party = "Чат группы", chan_sub_raid = "Чат рейда", chan_sub_guild = "Чат гильдии", chan_none = "Вы не состоите в группе",
 	chan_empty = "Сообщений пока нет. Напишите ниже, чтобы отправить в канал.",
@@ -201,7 +210,8 @@ local ruRU = {
 	sec_incoming = "Входящие и исходящие", sec_special = "Служебные сообщения", sec_window = "Окно",
 	sec_input = "Ввод", sec_rules = "Правила", sec_look = "Вид", sec_position = "Положение",
 
-	opt_maxHistory = "Сообщений в диалоге",
+	size_warn = "История сообщений этого персонажа занимает около %s МБ (%d сообщений), большой объём может замедлять вход в игру. Автоматически ничего не удаляется. Если хотите освободить место, удалите старые диалоги (правая кнопка по диалогу) или задайте лимит сообщений в настройках.",
+	opt_maxHistory = "Сообщений в диалоге", unlimited = "Без ограничений",
 	opt_maxConversations = "Максимум диалогов",
 	opt_clearOnLogout = "Очищать историю при выходе",
 	tip_clearOnLogout = "Удаляет все диалоги и контакты этого персонажа при выходе из игры.",
@@ -209,6 +219,8 @@ local ruRU = {
 	opt_language = "Язык интерфейса",
 	lang_auto = "Авто",
 	note_reload = "Язык применится после перезагрузки интерфейса.",
+	opt_bindToggle = "Горячая клавиша открытия мессенджера", tip_bindToggle = "Нажмите на кнопку, затем нужную клавишу или сочетание. Esc отменяет.",
+	bind_none = "Не задана", bind_press = "Нажмите клавишу...", opt_bindClear = "Сбросить горячую клавишу", bind_clear = "Сбросить",
 	opt_reload = "Перезагрузить интерфейс сейчас",
 	reload_ui = "Перезагрузить",
 	opt_clearAll = "Удалить все диалоги",
@@ -225,6 +237,8 @@ local ruRU = {
 	opt_showTimestamps = "Показывать время сообщений",
 	opt_showAvatars = "Показывать иконки классов",
 	opt_showPresence = "Показывать статус «в сети»",
+	tab_contacts = "Контакты",
+	roster_level = "Ур. %d",
 	st_on = "В сети",
 	st_off = "Не в сети",
 	st_afk = "Отошёл",
@@ -299,4 +313,4 @@ apply(GetLocale())
 ns.On("DB_READY", ns.ApplyLanguage)
 
 BINDING_HEADER_WOTLKMESSENGER = "Wotlk Messenger"
-BINDING_NAME_WOTLKMESSENGER_TOGGLE = "Toggle Wotlk Messenger"
+BINDING_NAME_WOTLKMESSENGER_TOGGLE = (GetLocale() == "ruRU") and "Открыть / закрыть Wotlk Messenger" or "Toggle Wotlk Messenger"

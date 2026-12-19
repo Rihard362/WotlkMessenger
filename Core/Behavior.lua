@@ -60,3 +60,35 @@ f:SetScript("OnEvent", function(_, event)
 		end
 	end
 end)
+
+---------------------------------------------------------------- big history notice
+-- The whole history is stored, so the saved file can grow. Past a size the addon only *tells* the player;
+-- it never deletes anything, cleaning up is entirely up to them.
+local WARN_BYTES = 3 * 1024 * 1024
+local checked = false
+
+local function checkSize(again)
+	if again == true then
+		checked = false
+	end
+	if checked or not ns.ready then
+		return
+	end
+	checked = true
+	local total, messages = 0, 0
+	for key, h in pairs(ns.cdb.history) do
+		messages = messages + #h
+		for i = 1, #h do
+			total = total + #(h[i].m or "") + 40
+		end
+	end
+	if total < math.max(WARN_BYTES, ns.cdb.sizeWarnAt or 0) then
+		return
+	end
+	-- say it once, then again only after the history has grown by another half
+	ns.cdb.sizeWarnAt = math.floor(total * 1.5)
+	ns.Print(string.format(L.size_warn, string.format("%.1f", total / 1048576), messages))
+end
+
+ns.On("WINDOW_SHOWN", function() checkSize() end)
+ns.checkHistorySize = checkSize

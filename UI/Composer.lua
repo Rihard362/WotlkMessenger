@@ -8,7 +8,7 @@ local edit, send
 
 local function currentName()
 	local key = ns.cdb.selected
-	local c = key and ns.cdb.contacts[key]
+	local c = ns.Data.Lookup(key)
 	return c and c.name
 end
 
@@ -47,9 +47,22 @@ local function doSend()
 end
 
 -- force=true: explicit user action (click, /wm name); otherwise obeys the auto-focus setting
+-- Focus is applied a couple of frames later: when the window is opened with a hotkey, the character of that
+-- key arrives in the same input pass and would otherwise be typed into the freshly focused box.
+local pendingFocus = 0
+local focusDriver = CreateFrame("Frame")
+focusDriver:SetScript("OnUpdate", function()
+	if pendingFocus > 0 then
+		pendingFocus = pendingFocus - 1
+		if pendingFocus == 0 and edit and currentName() and ns.Window.frame:IsShown() and not ns.Window.inSettings then
+			edit:SetFocus()
+		end
+	end
+end)
+
 function C.Focus(force)
 	if edit and currentName() and ns.Window.frame:IsShown() and not ns.Window.inSettings then
-		edit:SetFocus()
+		pendingFocus = 2
 	end
 end
 

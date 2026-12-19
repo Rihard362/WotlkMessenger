@@ -109,14 +109,78 @@ local function plain(v)
 	return tostring(v)
 end
 
+---------------------------------------------------------------- hotkey row
+local BIND = "WOTLKMESSENGER_TOGGLE"
+local MODIFIER_KEYS = { LSHIFT = 1, RSHIFT = 1, LCTRL = 1, RCTRL = 1, LALT = 1, RALT = 1 }
+
+local function bindText()
+	local key = GetBindingKey and GetBindingKey(BIND)
+	if not key then
+		return L.bind_none
+	end
+	return GetBindingText and GetBindingText(key, "KEY_") or key
+end
+
+local function saveBindings()
+	if SaveBindings and GetCurrentBindingSet then
+		SaveBindings(GetCurrentBindingSet())
+	end
+end
+
+local function hotkeyRow(a)
+	local row = a.action("opt_bindToggle", "bind_none", nil, nil, "tip_bindToggle")
+	local b = row.button
+	local capturing = false
+	local function refresh()
+		capturing = false
+		b:EnableKeyboard(false)
+		b.opts.text = bindText()
+		b:Refresh()
+	end
+	b.opts.onClick = function()
+		capturing = true
+		b.opts.text = L.bind_press
+		b:Refresh()
+		b:EnableKeyboard(true)
+	end
+	b:SetScript("OnKeyDown", function(self, key)
+		if not capturing or MODIFIER_KEYS[key] then
+			return
+		end
+		if key ~= "ESCAPE" then
+			local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+			-- one key for this action: drop the old ones first
+			local old = { GetBindingKey(BIND) }
+			for _, k in ipairs(old) do
+				SetBinding(k)
+			end
+			SetBinding(combo, BIND)
+			saveBindings()
+		end
+		refresh()
+	end)
+	b:SetScript("OnHide", refresh)
+	b.opts.text = bindText()
+	b:Refresh()
+	local clear = a.action("opt_bindClear", "bind_clear", function()
+		for _, k in ipairs({ GetBindingKey(BIND) }) do
+			SetBinding(k)
+		end
+		saveBindings()
+		refresh()
+	end)
+end
+
 ---------------------------------------------------------------- pages
 local PAGES = {
 	{
 		id = "general", icon = "nav_general",
 		build = function(a)
 			a.header("sec_storage")
-			a.slider("maxHistory", 50, 1000, 50, plain)
-			a.slider("maxConversations", 10, 300, 10, plain)
+			a.slider("maxHistory", 0, 5000, 100, function(v)
+				return v == 0 and L.unlimited or tostring(v)
+			end)
+			a.slider("maxConversations", 50, 2000, 50, plain)
 			a.toggle("clearOnLogout")
 			a.header("sec_time")
 			a.toggle("time24")
@@ -205,6 +269,7 @@ local PAGES = {
 			a.header("sec_channels")
 			a.toggle("chanGroup")
 			a.toggle("chanGuild")
+			a.toggle("guildOnlyOnline")
 			a.note("note_channels")
 		end,
 	},
@@ -212,6 +277,7 @@ local PAGES = {
 		id = "behavior", icon = "nav_behavior",
 		build = function(a)
 			a.header("sec_window")
+			hotkeyRow(a)
 			a.toggle("escapeCloses")
 			a.toggle("hideInCombat")
 			a.toggle("dimWhenMoving")

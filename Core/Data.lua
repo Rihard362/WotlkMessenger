@@ -51,9 +51,13 @@ function Data.AddChannelMessage(key, sender, dir, text, classFile)
 	local entry = { t = time(), d = dir, m = text, s = sender, cl = classFile }
 	local h = Data.GetHistory(key)
 	h[#h + 1] = entry
-	local max = ns.db.maxHistory or 300
-	while #h > max do
+	-- 0 = keep everything
+	local max = ns.db.maxHistory or 0
+	if max > 0 and #h > max then
 		table.remove(h, 1)
+		while #h > max do
+			table.remove(h, 1)
+		end
 	end
 	if dir ~= "sys" then
 		c.last = entry.t
@@ -87,9 +91,37 @@ function Data.GetContact(name)
 	return contacts()[Data.Key(name)]
 end
 
+-- A conversation that was opened but has no message yet is a draft: it lives only in memory and
+-- becomes a real contact (saved, listed) with the first message sent or received.
+local drafts = {}
+
+function Data.Draft(name, classFile)
+	local key = Data.Key(name)
+	if key == "" then
+		return nil
+	end
+	local c = contacts()[key]
+	if c then
+		return c, key
+	end
+	c = drafts[key]
+	if not c then
+		c = { name = Util.Capitalize(Util.Trim(name)), class = classFile, last = 0, preview = "", unread = 0, draft = true }
+		drafts[key] = c
+	elseif classFile and not c.class then
+		c.class = classFile
+	end
+	return c, key
+end
+
+-- contact or draft for a key (channels included)
+function Data.Lookup(key)
+	return key and (contacts()[key] or drafts[key]) or nil
+end
+
 -- drop the least recently active conversations above the configured limit
 function Data.Prune(keep)
-	local max = ns.db.maxConversations or 100
+	local max = ns.db.maxConversations or 500
 	if Data.Count() <= max then
 		return
 	end
@@ -109,7 +141,9 @@ function Data.EnsureContact(name, classFile)
 	end
 	local c = contacts()[key]
 	if not c then
-		c = { name = Util.Capitalize(Util.Trim(name)), class = classFile, last = 0, preview = "", unread = 0 }
+		local d = drafts[key]
+		drafts[key] = nil
+		c = { name = d and d.name or Util.Capitalize(Util.Trim(name)), class = classFile or (d and d.class), last = 0, preview = "", unread = 0 }
 		contacts()[key] = c
 		ns.Fire("CONTACT_ADDED", key, c)
 		Data.Prune(key)
@@ -141,9 +175,13 @@ function Data.AddMessage(name, dir, text, classFile, canonicalName)
 	local entry = { t = time(), d = dir, m = text }
 	local h = Data.GetHistory(key)
 	h[#h + 1] = entry
-	local max = ns.db.maxHistory or 300
-	while #h > max do
+	-- 0 = keep everything
+	local max = ns.db.maxHistory or 0
+	if max > 0 and #h > max then
 		table.remove(h, 1)
+		while #h > max do
+			table.remove(h, 1)
+		end
 	end
 	if dir ~= "sys" then
 		c.last = entry.t
