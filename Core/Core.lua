@@ -2,6 +2,9 @@ local ADDON, ns = ...
 
 _G.WotlkMessenger = ns
 ns.name = ADDON
+-- Copying (message copy button, clickable addresses) is switched off for now: the 3.3.5a client puts
+-- Cyrillic text on the clipboard in the wrong encoding. The code stays, set to true to enable it again.
+ns.FEATURE_COPY = false
 ns.version = (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "0.1.0"
 
 ---------------------------------------------------------------- event bus
@@ -45,6 +48,7 @@ end
 local DEFAULTS_GLOBAL = {
 	-- whispers
 	hideFromChat = false, -- hide whispers from the default chat frames
+	menuWhisper = true, -- "Whisper" in the game menus opens the messenger
 	autoOpenIncoming = false,
 	autoOpenOutgoing = false,
 	showAutoReplies = true,

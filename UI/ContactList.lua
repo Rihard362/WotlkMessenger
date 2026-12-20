@@ -305,7 +305,7 @@ local function bindRow(row, entry, i)
 	if c.lastDir == "out" and text ~= "" then
 		text = "|cff8ab4e8>|r " .. text
 	end
-	row.preview:SetText(text)
+	row.preview:SetText(Util.ReplaceIcons(text))
 	local previewW = (child:GetWidth() or 200) - (showAvatar and 49 or 12) - 10
 	if unread > 0 then
 		row.badge.text:SetText(unread > 99 and "99+" or tostring(unread))
@@ -449,12 +449,16 @@ local function rebuildView()
 	if tab == "contacts" then
 		local list = Data.GetContacts()
 		view = makeView(nil, list)
-		emptyText = L.no_conversations
+		if #list == 0 then
+			emptyText = L.no_conversations
+		end
 	elseif tab == "group" then
 		local list
 		list, online, total = ns.Presence.Group()
 		view = makeView(#list > 0 and pinnedEntry("@group") or nil, list)
-		emptyText = L.chan_not_in_group
+		if #list == 0 then
+			emptyText = L.chan_not_in_group
+		end
 	else
 		local list, ready, progress, inGuild
 		list, online, total, ready, progress, inGuild = ns.Presence.Guild()
@@ -480,22 +484,14 @@ local function rebuildView()
 			scroll:SetVerticalScroll(range)
 		end
 	end
-	if emptyText and view.n == 0 then
+	-- the hint is shown only while the list has nothing to show
+	if emptyText then
 		empty:SetText(emptyText)
-		empty:Show()
-	elseif emptyText then
-		empty:SetText(emptyText)
-		empty:SetPoint("TOP", holder, "TOP", 0, -(h + 24))
+		empty:ClearAllPoints()
+		empty:SetPoint("TOP", holder, "TOP", 0, view.n == 0 and -36 or -(h + 24))
 		empty:Show()
 	else
 		empty:Hide()
-	end
-	if emptyText and view.n == 0 then
-		empty:ClearAllPoints()
-		empty:SetPoint("TOP", holder, "TOP", 0, -36)
-	elseif emptyText then
-		empty:ClearAllPoints()
-		empty:SetPoint("TOP", holder, "TOP", 0, -(h + 24))
 	end
 	loading.on = showLoading and true or false
 	if showLoading then

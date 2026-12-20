@@ -35,6 +35,13 @@ function Util.Capitalize(s)
 	return s
 end
 
+-- message as plain text: no colour codes, links become their [Name], textures are dropped
+function Util.PlainText(s)
+	s = (s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	s = s:gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", "")
+	return s
+end
+
 function Util.Trim(s)
 	return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
@@ -198,7 +205,29 @@ local function linkifyPiece(piece)
 	end))
 end
 
-function Util.Linkify(text)
+-- raid target markers: {star} {skull} {rt1}..{rt8} (and the names of the client language) become icons.
+-- The text itself stays as typed, the replacement happens only when it is drawn.
+local ICON_FALLBACK = { star = 1, circle = 2, diamond = 3, triangle = 4, moon = 5, square = 6, cross = 7, x = 7, skull = 8 }
+
+function Util.ReplaceIcons(text)
+	if not text or not text:find("{", 1, true) then
+		return text
+	end
+	return (text:gsub("%b{}", function(tag)
+		local term = tag:sub(2, -2):lower()
+		local idx = tonumber(term:match("^rt([1-8])$"))
+		if not idx then
+			local list = type(ICON_TAG_LIST) == "table" and ICON_TAG_LIST or nil
+			idx = (list and tonumber(list[term])) or ICON_FALLBACK[term]
+		end
+		if idx and idx >= 1 and idx <= 8 then
+			return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_" .. idx .. ":0|t"
+		end
+		return tag
+	end))
+end
+
+local function linkifyUrls(text)
 	if not text or not text:find("[%./]") then
 		return text
 	end
@@ -213,4 +242,9 @@ function Util.Linkify(text)
 		pos = e + 1
 	end
 	return table.concat(out)
+end
+
+function Util.Linkify(text)
+	-- copying is switched off (ns.FEATURE_COPY), so addresses are not turned into clickable links either
+	return Util.ReplaceIcons(ns.FEATURE_COPY and linkifyUrls(text) or text)
 end

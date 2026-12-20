@@ -256,6 +256,7 @@ local PAGES = {
 		build = function(a)
 			a.header("sec_incoming")
 			a.toggle("hideFromChat")
+			a.toggle("menuWhisper")
 			a.toggle("autoOpenIncoming")
 			a.toggle("autoOpenOutgoing")
 			a.header("sec_special")

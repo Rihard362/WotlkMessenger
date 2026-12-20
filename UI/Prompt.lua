@@ -56,6 +56,13 @@ local function build()
 		end
 	end)
 
+	-- Ctrl+C has done its job (the key is released): close the copy window
+	eb:HookScript("OnKeyUp", function(self, key)
+		if self.copyText and key == "C" and IsControlKeyDown() then
+			f:Hide()
+		end
+	end)
+
 	f.ok = Widgets.Button(f, { name = "WotlkMessengerPromptOK", text = L.accept, w = 110, h = 26, kind = "accent", onClick = function()
 		f.accept()
 	end })
@@ -114,9 +121,9 @@ function Prompt.Show(opts)
 end
 
 -- 3.3.5a has no clipboard API: show the address selected in an edit box, the user presses Ctrl+C
-function Prompt.ShowCopy(url)
+function Prompt.ShowCopy(url, label)
 	frame = frame or build()
-	frame.text:SetText(L.url_copy)
+	frame.text:SetText(label or L.url_copy)
 	frame.onAccept = nil
 	frame.edit.copyText = nil
 	frame.edit:SetMaxLetters(0)

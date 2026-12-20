@@ -23,6 +23,7 @@ local enUS = {
 	who = "Who",
 	url_tip = "Click to copy",
 	url_copy = "Press Ctrl+C to copy the link",
+	msg_copy = "Press Ctrl+C to copy the message", tip_copy = "Copy the message", tip_reply = "Reply",
 	clear_history = "Clear history",
 	clear_confirm = "Clear the history of \"%s\"?",
 	delete_conv = "Delete conversation",
@@ -114,6 +115,7 @@ local enUS = {
 
 	opt_hideFromChat = "Hide whispers from default chat",
 	tip_hideFromChat = "Whispers will only appear in the messenger (a sound still plays).",
+	opt_menuWhisper = "Menu \"Whisper\" opens the messenger", tip_menuWhisper = "\"Whisper\" in the player menu (unit frames, chat names, friends list) opens the conversation in the messenger instead of the default chat input.",
 	opt_autoOpenIncoming = "Open on incoming whisper",
 	tip_autoOpenIncoming = "Opens the messenger without taking keyboard focus.",
 	opt_autoOpenOutgoing = "Open when you whisper from chat",
@@ -166,6 +168,7 @@ local ruRU = {
 	who = "Кто",
 	url_tip = "Нажмите, чтобы скопировать",
 	url_copy = "Нажмите Ctrl+C, чтобы скопировать ссылку",
+	msg_copy = "Нажмите Ctrl+C, чтобы скопировать сообщение", tip_copy = "Копировать сообщение", tip_reply = "Ответить",
 	clear_history = "Очистить историю",
 	clear_confirm = "Очистить историю чата «%s»?",
 	delete_conv = "Удалить диалог",
@@ -257,6 +260,7 @@ local ruRU = {
 
 	opt_hideFromChat = "Скрывать шёпот в обычном чате",
 	tip_hideFromChat = "Шёпот будет виден только в мессенджере (звук сохранится).",
+	opt_menuWhisper = "«Шёпот» в меню открывает мессенджер", tip_menuWhisper = "Пункт «Шёпот» в меню игрока (рамки, имена в чате, список друзей) открывает диалог в мессенджере, а не поле ввода стандартного чата.",
 	opt_autoOpenIncoming = "Открывать при входящем шёпоте",
 	tip_autoOpenIncoming = "Открывает мессенджер, не забирая фокус клавиатуры.",
 	opt_autoOpenOutgoing = "Открывать, когда вы пишете шёпот из чата",

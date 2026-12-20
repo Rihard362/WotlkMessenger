@@ -289,7 +289,7 @@ end
 -- Click on a link: player links open our conversation, everything else goes to the default handler.
 function Links.Activate(data, text, button)
 	if data:sub(1, 4) == "url:" then
-		if ns.Prompt and ns.Prompt.ShowCopy then
+		if ns.FEATURE_COPY and ns.Prompt and ns.Prompt.ShowCopy then
 			ns.Prompt.ShowCopy(data:sub(5))
 		end
 		return
@@ -323,8 +323,11 @@ end
 if ChatFrame_SendTell then
 	local orig = ChatFrame_SendTell
 	ChatFrame_SendTell = function(name, ...)
-		if menuName and GetTime and (GetTime() - menuAt) < 60 and baseName(name) == menuName
-			and ns.Window and ns.Window.frame and ns.Window.frame:IsShown() and ns.OpenConversation then
+		-- "Whisper" from any game menu (unit frame, chat name, friends list) or from our own bubble menu
+		-- opens the conversation in the messenger instead of the default chat input
+		local fromBubble = menuName and GetTime and (GetTime() - menuAt) < 60 and baseName(name) == menuName
+		if (fromBubble or (ns.ready and ns.db and ns.db.menuWhisper ~= false))
+			and type(name) == "string" and name ~= "" and ns.Window and ns.Window.frame and ns.OpenConversation then
 			menuName = nil
 			ns.OpenConversation(name, true)
 			return
@@ -354,22 +357,25 @@ function Links.Attach(frame, who)
 	local text = fs:GetText() or ""
 	local has = text:find("|H", 1, true) ~= nil
 	frame.who = who
-	frame:EnableMouse(has or who ~= nil)
-	frame:SetScript("OnEnter", nil)
-	frame:SetScript("OnLeave", nil)
-	frame:SetScript("OnMouseUp", nil)
-	if not (has or who) then
-		return
-	end
-	if has then
-		frame:SetScript("OnEnter", function(self)
+	-- always mouse-enabled: the bubble also reports hovering (copy / reply buttons)
+	frame:EnableMouse(true)
+	frame:SetScript("OnEnter", function(self)
+		if has then
 			hoverFrame, hoverData = self, nil
 			driver:Show()
-		end)
-		frame:SetScript("OnLeave", function(self)
+		end
+		if self.onHover then
+			self.onHover(self, true)
+		end
+	end)
+	frame:SetScript("OnLeave", function(self)
+		if has then
 			stopHover(self)
-		end)
-	end
+		end
+		if self.onHover then
+			self.onHover(self, false)
+		end
+	end)
 	frame:SetScript("OnMouseUp", function(self, button)
 		local data, t
 		if has then

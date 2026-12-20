@@ -66,6 +66,21 @@ function C.Focus(force)
 	end
 end
 
+-- "Nick, " at the start of the input (reply to a message in a group / guild chat)
+function C.Reply(name)
+	if not edit or not name or name == "" then
+		return
+	end
+	name = name:match("^[^%-]+") or name
+	local prefix = name .. ", "
+	local text = edit:GetText() or ""
+	if text:sub(1, #prefix) ~= prefix then
+		edit:SetText(prefix .. text)
+	end
+	edit:SetFocus()
+	edit:SetCursorPosition(#(edit:GetText() or ""))
+end
+
 function C.InsertLink(link)
 	if edit and GetCurrentKeyBoardFocus() == edit then
 		edit:Insert(link)

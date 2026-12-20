@@ -24,6 +24,64 @@ local function newItem()
 	it.label:SetJustifyH("CENTER")
 	it.lineL = it:CreateTexture(nil, "ARTWORK")
 	it.lineR = it:CreateTexture(nil, "ARTWORK")
+
+	-- copy / reply buttons next to the bubble, shown while the mouse is over it
+	it.actions = CreateFrame("Frame", nil, it)
+	it.actions:SetHeight(22)
+	it.actions:Hide()
+	local function maybeHide()
+		if not MouseIsOver(it.box) and not MouseIsOver(it.actions) then
+			it.actions:Hide()
+		end
+	end
+	local function action(icon, tip, onClick)
+		local b = CreateFrame("Button", nil, it.actions)
+		b:SetSize(18, 18)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetAllPoints(b)
+		b.icon:SetTexture(Theme.MEDIA .. icon)
+		b:SetScript("OnEnter", function(self)
+			local c = Theme.Get().c.title
+			self.icon:SetVertexColor(c[1], c[2], c[3])
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(tip(), 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function(self)
+			local c = Theme.Get().c.muted
+			self.icon:SetVertexColor(c[1], c[2], c[3])
+			GameTooltip:Hide()
+			maybeHide()
+		end)
+		b:SetScript("OnClick", function()
+			if it.entry then
+				onClick(it.entry)
+			end
+		end)
+		return b
+	end
+	it.copyBtn = action("copy", function() return L.tip_copy end, function(e)
+		ns.Prompt.ShowCopy(Util.PlainText(e.m or ""), L.msg_copy)
+	end)
+	it.copyBtn:SetPoint("LEFT", it.actions, "LEFT", 2, 0)
+	it.replyBtn = action("reply", function() return L.tip_reply end, function(e)
+		if e.s then
+			ns.Composer.Reply(e.s)
+		end
+	end)
+	it.replyBtn:SetPoint("LEFT", it.copyBtn, "RIGHT", 4, 0)
+	it.box.onHover = function(_, on)
+		if on then
+			if it.hasActions then
+				local c = Theme.Get().c.muted
+				it.copyBtn.icon:SetVertexColor(c[1], c[2], c[3])
+				it.replyBtn.icon:SetVertexColor(c[1], c[2], c[3])
+				it.actions:Show()
+			end
+		else
+			maybeHide()
+		end
+	end
 	return it
 end
 
@@ -37,6 +95,8 @@ local function acquire()
 	Anim.Cancel(it.box, "in")
 	Anim.Cancel(it, "fade")
 	it:SetAlpha(1)
+	it.hasActions, it.entry = false, nil
+	it.actions:Hide()
 	it:Show()
 	return it
 end
@@ -174,6 +234,34 @@ local function addMessage(entry, grouped)
 	placeItem(it, bh)
 	S.lastDir = entry.d
 	ns.Links.Attach(box, (not out) and (entry.s or S.who) or nil)
+
+	-- copy always; reply only to somebody else's message in a group / guild chat
+	local canCopy = ns.FEATURE_COPY and true or false
+	local canReply = ((not out) and entry.s and Data.IsChannel(ns.cdb.selected)) and true or false
+	it.entry, it.hasActions = entry, (canCopy or canReply)
+	if canCopy then
+		it.copyBtn:Show()
+	else
+		it.copyBtn:Hide()
+	end
+	if canReply then
+		it.replyBtn:ClearAllPoints()
+		if canCopy then
+			it.replyBtn:SetPoint("LEFT", it.copyBtn, "RIGHT", 4, 0)
+		else
+			it.replyBtn:SetPoint("LEFT", it.actions, "LEFT", 2, 0)
+		end
+		it.replyBtn:Show()
+	else
+		it.replyBtn:Hide()
+	end
+	it.actions:SetWidth(2 + (canCopy and 22 or 0) + (canReply and 22 or 0))
+	it.actions:ClearAllPoints()
+	if out then
+		it.actions:SetPoint("TOPRIGHT", box, "TOPLEFT", 1, 0)
+	else
+		it.actions:SetPoint("TOPLEFT", box, "TOPRIGHT", -1, 0)
+	end
 	return it, box, out
 end
 
