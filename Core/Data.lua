@@ -15,8 +15,29 @@ end
 -- chat channels live in the same tables under keys that can never be a player name
 Data.CHANNELS = { "@group", "@guild" }
 
+-- "@group" / "@guild": saved with the character. "#name": global and custom chat channels (General,
+-- Trade, your own channels...). Those live only in memory: nothing about them is saved, the history
+-- is gone when the game is left.
+local rt = { chans = {}, hist = {} }
+local RT_MAX = 500 -- messages kept in memory per global channel
+
 function Data.IsChannel(key)
-	return type(key) == "string" and key:sub(1, 1) == "@"
+	if type(key) ~= "string" then
+		return false
+	end
+	local p = key:sub(1, 1)
+	return p == "@" or p == "#"
+end
+
+function Data.IsGlobal(key)
+	return type(key) == "string" and key:sub(1, 1) == "#"
+end
+
+local function store(key)
+	if key and key:sub(1, 1) == "#" then
+		return rt.chans
+	end
+	return contacts()
 end
 
 function Data.ChannelName(key)
@@ -25,6 +46,10 @@ function Data.ChannelName(key)
 	elseif key == "@guild" then
 		return ns.L.chan_guild
 	end
+	local c = rt.chans[key]
+	if c then
+		return (c.index and c.index > 0) and (c.index .. ". " .. c.name) or c.name
+	end
 end
 
 function Data.ChannelEnabled(key)
@@ -32,17 +57,117 @@ function Data.ChannelEnabled(key)
 		return ns.db.chanGroup and true or false
 	elseif key == "@guild" then
 		return ns.db.chanGuild and true or false
+	elseif Data.IsGlobal(key) then
+		return ns.db.chanGlobal and true or false
 	end
 	return false
 end
 
 function Data.EnsureChannel(key)
-	local c = contacts()[key]
+	local s = store(key)
+	local c = s[key]
 	if not c then
-		c = { name = Data.ChannelName(key), channel = true, last = 0, preview = "", unread = 0 }
-		contacts()[key] = c
+		c = { name = Data.ChannelName(key) or key, channel = true, last = 0, preview = "", unread = 0 }
+		s[key] = c
 	end
 	return c
+end
+
+---------------------------------------------------------------- global channels (runtime)
+local function baseChannelName(full)
+	return full:match("^(.-) %- ") or full
+end
+
+function Data.ChannelKey(name)
+	-- spaces are dropped: the chat event may say "Поиск спутников", the list "ПоискСпутников"
+	return "#" .. (Util.Lower(baseChannelName(Util.Trim(name or ""))):gsub("%s+", ""))
+end
+
+-- finds the runtime channel a chat event belongs to: by number first, then by name
+function Data.FindChannel(index, name)
+	index = tonumber(index)
+	if index and index > 0 then
+		for key, c in pairs(rt.chans) do
+			if c.index == index then
+				return key
+			end
+		end
+	end
+	if type(name) == "string" and name ~= "" then
+		local key = Data.ChannelKey(name)
+		if rt.chans[key] then
+			return key
+		end
+	end
+end
+
+-- reads the channels the player is in; adds new ones, drops the ones that were left
+function Data.SyncChannels()
+	if not GetChannelList then
+		return
+	end
+	local list = { GetChannelList() }
+	local step = (type(list[3]) == "boolean") and 3 or 2
+	local seen, changed, selectionLost = {}, false, false
+	for i = 1, #list, step do
+		local id, full = list[i], list[i + 1]
+		if type(id) == "number" and type(full) == "string" and full ~= "" then
+			local key = Data.ChannelKey(full)
+			seen[key] = true
+			local c = rt.chans[key]
+			if not c then
+				c = { name = baseChannelName(full), channel = true, global = true, last = 0, preview = "", unread = 0 }
+				rt.chans[key] = c
+				changed = true
+			end
+			if c.index ~= id or c.full ~= full then
+				c.index, c.full, changed = id, full, true
+			end
+		end
+	end
+	for key in pairs(rt.chans) do
+		if not seen[key] then
+			rt.chans[key] = nil
+			rt.hist[key] = nil
+			if ns.cdb and ns.cdb.selected == key then
+				ns.cdb.selected = nil
+				ns.activeKey = nil
+				selectionLost = true
+			end
+			changed = true
+		end
+	end
+	if changed then
+		ns.Fire("CHANNELS_CHANGED")
+		ns.Fire("UNREAD_CHANGED", "#")
+	end
+	if selectionLost then
+		ns.Fire("SELECTION_CHANGED", nil)
+	end
+end
+
+-- joined channels ordered by their number
+function Data.GlobalChannels()
+	local list = {}
+	for key, c in pairs(rt.chans) do
+		list[#list + 1] = { key = key, c = c, channel = true }
+	end
+	table.sort(list, function(a, b)
+		local ia, ib = a.c.index or 99, b.c.index or 99
+		if ia ~= ib then
+			return ia < ib
+		end
+		return a.key < b.key
+	end)
+	return list
+end
+
+function Data.GlobalUnread()
+	local n = 0
+	for _, c in pairs(rt.chans) do
+		n = n + (c.unread or 0)
+	end
+	return n
 end
 
 -- dir: "in" | "out" | "sys"; sender = name of the author (shown inside the bubble)
@@ -51,8 +176,8 @@ function Data.AddChannelMessage(key, sender, dir, text, classFile)
 	local entry = { t = time(), d = dir, m = text, s = sender, cl = classFile }
 	local h = Data.GetHistory(key)
 	h[#h + 1] = entry
-	-- 0 = keep everything
-	local max = ns.db.maxHistory or 0
+	-- 0 = keep everything (global channels: only the latest RT_MAX, they are never saved)
+	local max = Data.IsGlobal(key) and RT_MAX or (ns.db.maxHistory or 0)
 	if max > 0 and #h > max then
 		table.remove(h, 1)
 		while #h > max do
@@ -73,8 +198,12 @@ function Data.AddChannelMessage(key, sender, dir, text, classFile)
 end
 
 function Data.ClearChannel(key)
-	local c = contacts()[key]
-	ns.cdb.history[key] = {}
+	local c = store(key)[key]
+	if Data.IsGlobal(key) then
+		rt.hist[key] = {}
+	else
+		ns.cdb.history[key] = {}
+	end
 	if c then
 		c.preview, c.last, c.unread, c.lastDir = "", nil, 0, nil
 	end
@@ -83,7 +212,7 @@ function Data.ClearChannel(key)
 end
 
 function Data.ChannelUnread(key)
-	local c = contacts()[key]
+	local c = store(key)[key]
 	return c and c.unread or 0
 end
 
@@ -116,7 +245,7 @@ end
 
 -- contact or draft for a key (channels included)
 function Data.Lookup(key)
-	return key and (contacts()[key] or drafts[key]) or nil
+	return key and (store(key)[key] or drafts[key]) or nil
 end
 
 -- drop the least recently active conversations above the configured limit
@@ -155,6 +284,14 @@ function Data.EnsureContact(name, classFile)
 end
 
 function Data.GetHistory(key)
+	if Data.IsGlobal(key) then
+		local h = rt.hist[key]
+		if not h then
+			h = {}
+			rt.hist[key] = h
+		end
+		return h
+	end
 	local h = ns.cdb.history[key]
 	if not h then
 		h = {}
@@ -214,7 +351,7 @@ function Data.GetContacts()
 end
 
 function Data.MarkRead(key)
-	local c = contacts()[key]
+	local c = store(key)[key]
 	if c and (c.unread or 0) > 0 then
 		c.unread = 0
 		ns.Fire("UNREAD_CHANGED", key)

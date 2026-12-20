@@ -30,10 +30,21 @@ local function newItem()
 	it.actions:SetHeight(22)
 	it.actions:Hide()
 	local function maybeHide()
-		if not MouseIsOver(it.box) and not MouseIsOver(it.actions) then
+		if not (MouseIsOver(scroll) and (MouseIsOver(it.box) or MouseIsOver(it.actions))) then
 			it.actions:Hide()
 		end
 	end
+	-- OnLeave is not always delivered (fast moves, gaps between the bubble and
+	-- the buttons, scrolling under a still mouse), so poll while shown
+	local acc = 0
+	it.actions:SetScript("OnUpdate", function(_, dt)
+		acc = acc + dt
+		if acc >= 0.08 then
+			acc = 0
+			maybeHide()
+		end
+	end)
+	it.actions:SetScript("OnShow", function() acc = 0 end)
 	local function action(icon, tip, onClick)
 		local b = CreateFrame("Button", nil, it.actions)
 		b:SetSize(18, 18)
@@ -328,12 +339,15 @@ function Conv.UpdateHeader()
 	end
 	if Data.IsChannel(key) then
 		if header.dot then header.dot:Hide(); header.dot.ring:Hide() end
-		header.avatar:SetTexture(key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01" or "Interface\\Icons\\INV_Misc_GroupLooking")
+		header.avatar:SetTexture(key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01"
+			or (Data.IsGlobal(key) and "Interface\\Icons\\INV_Misc_Note_05" or "Interface\\Icons\\INV_Misc_GroupLooking"))
 		header.avatar:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		local t = Theme.Get().c.title
 		header.name:SetTextColor(t[1], t[2], t[3])
 		header.name:SetText(Data.ChannelName(key))
-		if key == "@guild" then
+		if Data.IsGlobal(key) then
+			header.sub:SetText(L.chan_sub_global)
+		elseif key == "@guild" then
 			header.sub:SetText(L.chan_sub_guild)
 		elseif GetNumRaidMembers and GetNumRaidMembers() > 0 then
 			header.sub:SetText(L.chan_sub_raid)
@@ -639,7 +653,7 @@ ns.On("WINDOW_SHOWN", function()
 	Conv.Render()
 end)
 ns.On("SETTING_CHANGED", function(key)
-	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" then
+	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" or key == "experimentalCopy" then
 		if child and ns.Window.frame:IsShown() then
 			Conv.Render()
 		end

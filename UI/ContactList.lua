@@ -4,7 +4,7 @@ local Theme, Anim, Data, Util, L, Widgets = ns.Theme, ns.Anim, ns.Data, ns.Util,
 local CL = {}
 ns.ContactList = CL
 
-local LEFT_W = 210
+local LEFT_W = 265
 local function rowH()
 	return Theme.Get().layout.rowH
 end
@@ -72,6 +72,7 @@ local function initMenu(self, level)
 		return
 	end
 	local name = c.name
+	local isGlobal = Data.IsGlobal(key)
 	local function add(text, func, isTitle)
 		local info = UIDropDownMenu_CreateInfo and UIDropDownMenu_CreateInfo() or {}
 		info.text = text
@@ -82,6 +83,13 @@ local function initMenu(self, level)
 			info.func = func
 		end
 		UIDropDownMenu_AddButton(info, level)
+	end
+	if isGlobal then
+		add(Data.ChannelName(key) or name, nil, true)
+		add(L.leave_channel, function()
+			ns.LeaveChannel(key)
+		end)
+		return
 	end
 	add(name, nil, true)
 	add(L.invite, function()
@@ -207,7 +215,7 @@ local function createRow()
 			return
 		end
 		if button == "RightButton" then
-			if not Data.IsChannel(key) then
+			if Data.IsGlobal(key) or not Data.IsChannel(key) then
 				openMenu(key, self.pname, self.pclass)
 			end
 			return
@@ -274,7 +282,8 @@ local function bindRow(row, entry, i)
 	local showAvatar = row.showAvatar
 	if showAvatar then
 		if isChan then
-			row.avatar:SetTexture(entry.key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01" or "Interface\\Icons\\INV_Misc_GroupLooking")
+			row.avatar:SetTexture(entry.key == "@guild" and "Interface\\Icons\\INV_Shirt_GuildTabard_01"
+				or (Data.IsGlobal(entry.key) and "Interface\\Icons\\INV_Misc_Note_05" or "Interface\\Icons\\INV_Misc_GroupLooking"))
 			row.avatar:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		else
 			setAvatar(row.avatar, c.class)
@@ -375,9 +384,12 @@ end
 local TAB_H = 26
 local tabs, tabLine = {}, nil
 local TAB_CHANNEL = { group = "@group", guild = "@guild" }
-local TAB_ORDER = { "contacts", "group", "guild" }
+local TAB_ORDER = { "contacts", "group", "guild", "channels" }
 
 local function tabEnabled(tab)
+	if tab == "channels" then
+		return ns.db.chanGlobal and true or false
+	end
 	return tab == "contacts" or Data.ChannelEnabled(TAB_CHANNEL[tab])
 end
 
@@ -405,11 +417,14 @@ function CL.SetTitle(tab, online, total)
 	end
 	-- the "new chat" button only makes sense on the contacts tab; elsewhere the title may use its space
 	if CL.addBtn then
-		if tab == "contacts" then CL.addBtn:Show() else CL.addBtn:Hide() end
-		CL.title:SetWidth((ns.Window.left:GetWidth() or LEFT_W) - (tab == "contacts" and 50 or 24))
+		if tab == "contacts" or tab == "channels" then CL.addBtn:Show() else CL.addBtn:Hide() end
+		CL.addBtn.opts.tip = (tab == "channels") and L.join_channel or L.new_chat
+		CL.title:SetWidth((ns.Window.left:GetWidth() or LEFT_W) - ((tab == "contacts" or tab == "channels") and 50 or 24))
 	end
 	if tab == "contacts" then
 		CL.title:SetText(L.dialogs)
+	elseif tab == "channels" then
+		CL.title:SetText(L.tab_channels)
 	elseif tab == "group" then
 		CL.title:SetText(L.tab_group)
 	else
@@ -451,6 +466,13 @@ local function rebuildView()
 		view = makeView(nil, list)
 		if #list == 0 then
 			emptyText = L.no_conversations
+		end
+	elseif tab == "channels" then
+		-- channels themselves are the rows; there is no member list for them
+		local list = Data.GlobalChannels()
+		view = makeView(nil, list)
+		if #list == 0 then
+			emptyText = L.chan_global_none
 		end
 	elseif tab == "group" then
 		local list
@@ -509,8 +531,10 @@ function CL.UpdateTabs()
 	for _, tab in ipairs(enabledTabs()) do
 		local b = tabs[tab]
 		if b then
-			local label = (tab == "contacts" and L.tab_contacts) or (tab == "group" and L.tab_group) or L.tab_guild
-			local unread = (tab == "contacts") and Data.TotalUnread() or Data.ChannelUnread(TAB_CHANNEL[tab])
+			local label = (tab == "contacts" and L.tab_contacts) or (tab == "group" and L.tab_group)
+				or (tab == "channels" and L.tab_channels) or L.tab_guild
+			local unread = (tab == "contacts") and Data.TotalUnread()
+				or (tab == "channels" and Data.GlobalUnread() or Data.ChannelUnread(TAB_CHANNEL[tab]))
 			if unread > 0 then
 				label = label .. " |cffffd100" .. (unread > 99 and "99+" or unread) .. "|r"
 			end
@@ -533,6 +557,11 @@ function CL.SelectTab(tab)
 	if tab == "contacts" then
 		if sel and Data.IsChannel(sel) then
 			local first = Data.GetContacts()[1]
+			ns.Window.Select(first and first.key or nil)
+		end
+	elseif tab == "channels" then
+		if not (sel and Data.IsGlobal(sel)) then
+			local first = Data.GlobalChannels()[1]
 			ns.Window.Select(first and first.key or nil)
 		end
 	else
@@ -691,6 +720,20 @@ local function build()
 		name = "WotlkMessengerNewChat", w = 26, h = 24, text = "+", icon = Theme.MEDIA .. "new_whisper", kind = "ghost",
 		tip = L.new_chat, tipAnchor = "ANCHOR_RIGHT",
 		onClick = function()
+			if CL.Tab() == "channels" then
+				-- join a channel by name (the password may follow after a space)
+				ns.Prompt.Show({
+					text = L.join_channel_prompt,
+					edit = true,
+					onAccept = function(text)
+						local name, pass = Util.Trim(text or ""):match("^(%S+)%s*(.-)$")
+						if name and name ~= "" then
+							ns.JoinChannel(name, pass ~= "" and pass or nil)
+						end
+					end,
+				})
+				return
+			end
 			ns.Prompt.Show({
 				text = L.new_chat_prompt,
 				edit = true,
@@ -815,6 +858,11 @@ ns.On("SELECTION_CHANGED", function()
 			ns.cdb.tab = "guild"
 			flag("rebuild")
 		end
+	elseif sel and Data.IsGlobal(sel) and tabEnabled("channels") then
+		if ns.cdb.tab ~= "channels" then
+			ns.cdb.tab = "channels"
+			flag("rebuild")
+		end
 	end
 	flag("rebind")
 	flag("tabs")
@@ -842,6 +890,10 @@ end)
 ns.On("ROSTER_CHANGED", function()
 	flag("rebuild")
 end)
+ns.On("CHANNELS_CHANGED", function()
+	flag("rebuild")
+	flag("tabs")
+end)
 ns.On("THEME_CHANGED", function()
 	flag("layout")
 end)
@@ -859,7 +911,7 @@ ns.On("SETTING_CHANGED", function(key)
 		flag("rebind")
 	elseif key == "guildOnlyOnline" then
 		flag("rebuild")
-	elseif key == "chanGroup" or key == "chanGuild" then
+	elseif key == "chanGroup" or key == "chanGuild" or key == "chanGlobal" then
 		-- a disabled channel can no longer stay selected
 		local sel = ns.cdb.selected
 		if sel and Data.IsChannel(sel) and not Data.ChannelEnabled(sel) then

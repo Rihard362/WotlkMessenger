@@ -4,8 +4,8 @@ local Theme, Anim, Data, L, Widgets = ns.Theme, ns.Anim, ns.Data, ns.L, ns.Widge
 local W = {}
 ns.Window = W
 
-local LEFT_W = 215
-local MIN_W, MIN_H, MAX_W, MAX_H = 600, 380, 1100, 800
+local LEFT_W = 270
+local MIN_W, MIN_H, MAX_W, MAX_H = 680, 400, 1100, 800
 
 ---------------------------------------------------------------- position
 local function savePosition(f)

@@ -56,6 +56,8 @@ local DEFAULTS_GLOBAL = {
 	-- channels (extra tabs under the dialog list)
 	chanGroup = true,
 	chanGuild = true,
+	chanGlobal = false, -- global and custom channels (tab "Channels"), off by default
+	experimentalCopy = false, -- Experimental: copy button on bubbles and clickable links
 	guildOnlyOnline = true, -- guild tab lists only members that are online
 	-- notifications
 	sound = true, -- our own sound for whispers hidden from chat
@@ -148,10 +150,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 				ns.cdb.history[key] = nil
 			end
 		end
-		if ns.cdb.selected and not ns.cdb.contacts[ns.cdb.selected] and ns.cdb.selected:sub(1, 1) ~= "@" then
+		if ns.cdb.selected and not ns.cdb.contacts[ns.cdb.selected] and ns.cdb.selected:sub(1, 1) ~= "@" or (ns.cdb.selected or ""):sub(1, 1) == "#" then
 			ns.cdb.selected = nil
 		end
 		ns.ready = true
+		ns.FEATURE_COPY = ns.db.experimentalCopy and true or false
 		ns.Fire("DB_READY")
 	elseif event == "PLAYER_LOGIN" then
 		ns.Fire("LOGIN")
@@ -168,5 +171,8 @@ end
 
 function ns.Set(key, value)
 	ns.db[key] = value
+	if key == "experimentalCopy" then
+		ns.FEATURE_COPY = value and true or false
+	end
 	ns.Fire("SETTING_CHANGED", key, value)
 end

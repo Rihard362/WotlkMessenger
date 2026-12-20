@@ -16,6 +16,15 @@ function ns.SlashHandler(msg)
 			ns.Settings.SyncPage()
 		end
 		ns.Print(ns.db.hideFromChat and L.hidden_on or L.hidden_off)
+	elseif lower == "chandebug" then
+		ns.chanDebug = not ns.chanDebug
+		ns.Print("chandebug: " .. (ns.chanDebug and "on" or "off"))
+		if ns.chanDebug then
+			local list = { GetChannelList() }
+			for i = 1, #list, 2 do
+				ns.Print(("channel %s = %s"):format(tostring(list[i]), tostring(list[i + 1])))
+			end
+		end
 	elseif lower == "reset" then
 		ns.Window.ResetPosition()
 		ns.Icon.ResetPosition()

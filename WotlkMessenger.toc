@@ -1,11 +1,11 @@
 ## Interface: 30300
 ## Title: |TInterface\AddOns\WotlkMessenger\Media\icon.tga:18:18|t |cff1fb8f5Wotlk|r |cfff2f4fcMessenger|r
 ## Title-ruRU: |TInterface\AddOns\WotlkMessenger\Media\icon.tga:18:18|t |cff1fb8f5Wotlk|r |cfff2f4fcMessenger|r
-## Notes: |cffd6dbebWhisper messenger|r|nwith persistent chat history and contacts.|n|n|cff8a8fa0Author:|r |cff1fb8f5Rihard|r|n|cff8a8fa0Version:|r |cfff2f4fc0.9.0|r
-## Notes-ruRU: |cffd6dbebМессенджер для личных сообщений|r|nс сохранением истории и контактов.|n|n|cff8a8fa0Автор:|r |cff1fb8f5Rihard|r|n|cff8a8fa0Версия:|r |cfff2f4fc0.9.0|r
+## Notes: |cffd6dbebWhisper messenger|r|nwith persistent chat history and contacts.|n|n|cff8a8fa0Author:|r |cff1fb8f5Rihard|r|n|cff8a8fa0Version:|r |cfff2f4fc0.10.0|r
+## Notes-ruRU: |cffd6dbebМессенджер для личных сообщений|r|nс сохранением истории и контактов.|n|n|cff8a8fa0Автор:|r |cff1fb8f5Rihard|r|n|cff8a8fa0Версия:|r |cfff2f4fc0.10.0|r
 ## OptionalDeps: DragonUI
 ## Author: Rihard
-## Version: 0.9.0
+## Version: 0.10.0
 ## SavedVariables: WotlkMessengerDB
 ## SavedVariablesPerCharacter: WotlkMessengerCharDB
 

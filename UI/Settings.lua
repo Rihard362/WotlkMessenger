@@ -270,6 +270,7 @@ local PAGES = {
 			a.header("sec_channels")
 			a.toggle("chanGroup")
 			a.toggle("chanGuild")
+			a.toggle("chanGlobal")
 			a.toggle("guildOnlyOnline")
 			a.note("note_channels")
 		end,
@@ -303,6 +304,14 @@ local PAGES = {
 				ns.Set("blockedCount", 0)
 				S.SyncPage()
 			end)
+		end,
+	},
+	{
+		id = "experimental", icon = "nav_experimental",
+		build = function(a)
+			a.header("sec_experimental")
+			a.note("note_experimental")
+			a.toggle("experimentalCopy")
 		end,
 	},
 	{
@@ -410,9 +419,9 @@ end
 
 local function makeNavRow(i, page)
 	local r = CreateFrame("Button", nil, nav)
-	r:SetHeight(34)
-	r:SetPoint("TOPLEFT", nav, "TOPLEFT", 4, -(6 + (i - 1) * 36))
-	r:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -4, -(6 + (i - 1) * 36))
+	r:SetHeight(30)
+	r:SetPoint("TOPLEFT", nav, "TOPLEFT", 4, -(6 + (i - 1) * 32))
+	r:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -4, -(6 + (i - 1) * 32))
 	r.bg = r:CreateTexture(nil, "BACKGROUND")
 	r.bg:SetAllPoints(r)
 	r.hover = r:CreateTexture(nil, "BORDER")
