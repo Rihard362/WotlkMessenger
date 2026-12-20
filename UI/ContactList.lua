@@ -525,6 +525,27 @@ local function rebuildView()
 	end
 end
 
+-- a tab with new messages pulses (no counter: the width of the tabs is fixed)
+local function stopPulse(b)
+	if b.pulsing then
+		Anim.Cancel(b, "pulse")
+		b.pulsing = false
+	end
+end
+local function startPulse(b)
+	if b.pulsing then
+		return
+	end
+	b.pulsing = true
+	Anim.Loop(b, "pulse", 3, function(phase)
+		local k = 0.5 - 0.5 * math.cos(phase * math.pi * 2)
+		local t = Theme.Get()
+		local a, c = t.c.muted, t.c.title
+		b.text:SetTextColor(a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k, a[3] + (c[3] - a[3]) * k)
+		b.line:SetVertexColor(c[1], c[2], c[3], k)
+	end)
+end
+
 function CL.UpdateTabs()
 	local current = CL.Tab()
 	local t = Theme.Get()
@@ -535,15 +556,32 @@ function CL.UpdateTabs()
 				or (tab == "channels" and L.tab_channels) or L.tab_guild
 			local unread = (tab == "contacts") and Data.TotalUnread()
 				or (tab == "channels" and Data.GlobalUnread() or Data.ChannelUnread(TAB_CHANNEL[tab]))
-			if unread > 0 then
-				label = label .. " |cffffd100" .. (unread > 99 and "99+" or unread) .. "|r"
-			end
 			b.text:SetText(label)
 			b.active = (current == tab)
 			local c = b.active and t.c.title or t.c.muted
-			b.text:SetTextColor(c[1], c[2], c[3])
-			if b.active then b.line:Show() else b.line:Hide() end
-			Theme.Fill(b.line, t.c.accent)
+			-- global channels are spam: that tab never pulses
+			if unread > 0 and not b.active and tab ~= "channels" then
+				if Anim.Enabled() then
+					-- already pulsing: leave the colours alone (new messages must not make it jump)
+					if not b.pulsing then
+						Theme.Fill(b.line, t.c.accent, 0)
+						b.line:Show()
+						startPulse(b)
+					end
+				else
+					-- animations off: a steady highlight instead of the pulse
+					stopPulse(b)
+					Theme.Fill(b.line, t.c.accent)
+					c = t.c.title
+					b.text:SetTextColor(c[1], c[2], c[3])
+					b.line:Hide()
+				end
+			else
+				stopPulse(b)
+				Theme.Fill(b.line, t.c.accent)
+				b.text:SetTextColor(c[1], c[2], c[3])
+				if b.active then b.line:Show() else b.line:Hide() end
+			end
 		end
 	end
 end
@@ -656,6 +694,12 @@ local function buildTabs()
 		end)
 		b:SetScript("OnClick", function()
 			CL.SelectTab(tab)
+		end)
+		b:SetScript("OnHide", function(self)
+			stopPulse(self)
+		end)
+		b:SetScript("OnShow", function()
+			CL.UpdateTabs()
 		end)
 		b:Hide()
 		tabs[tab] = b

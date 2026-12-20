@@ -71,6 +71,7 @@ local function build()
 		f:Hide()
 	end })
 	cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 18)
+	f.cancel = cancel
 
 	f.accept = function()
 		local cb = f.onAccept
@@ -97,17 +98,35 @@ local function build()
 	return f
 end
 
--- opts: text, edit (bool), onAccept(value)
+-- OK + Cancel (default) or a single centred OK
+local function layoutButtons(single)
+	frame.ok:ClearAllPoints()
+	if single then
+		frame.cancel:Hide()
+		frame.ok:SetPoint("BOTTOM", frame, "BOTTOM", 0, 18)
+	else
+		frame.cancel:Show()
+		frame.ok:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 18)
+	end
+end
+
+-- opts: text, edit (bool), onAccept(value), single (only OK), width
 function Prompt.Show(opts)
 	frame = frame or build()
+	local width = opts.width or 330
+	frame:SetWidth(width)
+	frame.text:SetWidth(width - 40)
 	frame.text:SetText(opts.text or "")
+	layoutButtons(opts.single)
 	frame.onAccept = opts.onAccept
 	frame.edit.copyText = nil
 	frame.edit:SetMaxLetters(48)
-	frame:SetWidth(330)
-	frame.text:SetWidth(290)
 	frame.edit:SetWidth(230)
-	if opts.edit then
+	if opts.single then
+		-- a notice: the height follows the text
+		frame.edit:Hide()
+		frame:SetHeight(math.max(120, (frame.text:GetStringHeight() or 40) + 92))
+	elseif opts.edit then
 		frame.edit:SetText("")
 		frame.edit:Show()
 		frame.edit:ClearAllPoints()
@@ -125,6 +144,7 @@ function Prompt.ShowCopy(url, label)
 	frame = frame or build()
 	frame.text:SetText(label or L.url_copy)
 	frame.onAccept = nil
+	layoutButtons(false)
 	frame.edit.copyText = nil
 	frame.edit:SetMaxLetters(0)
 	frame:SetWidth(430)
@@ -140,3 +160,33 @@ function Prompt.ShowCopy(url, label)
 	frame.edit:SetFocus()
 	frame.edit:HighlightText()
 end
+
+---------------------------------------------------------------- one-time notice about the Windows UTF-8 option
+local delay
+local function showCopyNotice()
+	if ns.db.copyNoticeShown or not ns.FEATURE_COPY then
+		return
+	end
+	ns.db.copyNoticeShown = true
+	Prompt.Show({ text = L.copy_notice, single = true, width = 460 })
+end
+ns.On("DB_READY", function()
+	if not ns.db.copyNoticeShown and ns.FEATURE_COPY then
+		delay = 4 -- not in the middle of the loading screen
+	end
+end)
+ns.On("SETTING_CHANGED", function(key, value)
+	if key == "experimentalCopy" and value and not ns.db.copyNoticeShown then
+		showCopyNotice()
+	end
+end)
+local df = CreateFrame("Frame")
+df:SetScript("OnUpdate", function(_, dt)
+	if delay then
+		delay = delay - dt
+		if delay <= 0 then
+			delay = nil
+			showCopyNotice()
+		end
+	end
+end)

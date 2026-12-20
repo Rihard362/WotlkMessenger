@@ -45,6 +45,7 @@ local enUS = {
 
 	nav_experimental = "Experimental", sec_experimental = "Experimental features",
 	note_experimental = "Warning: features in this section are unfinished and may not work correctly. Turn them off if something goes wrong.",
+	copy_notice = "|cffffd100Copying messages|r|n|nIf the Windows option \"Beta: Use Unicode UTF-8 for worldwide language support\" is on (Windows 11), the WoW 3.3.5a client can copy non-Latin text as unreadable characters.|n|nTo fix it: Windows Settings > Time & language > Language & region > Administrative language settings > Change system locale, turn that option off and restart the computer.|n|nCopying can be turned off in the settings (\"Experimental\").",
 	opt_experimentalCopy = "Copying messages and links", tip_experimentalCopy = "Adds a copy button to messages and makes web addresses clickable. The 3.3.5a client may put non-Latin text on the clipboard in the wrong encoding.",
 	nav_channels = "Channels", sec_channels = "Channel tabs",
 	opt_chanGroup = "Group / raid tab", tip_chanGroup = "Adds a tab under the dialog list that shows party and raid chat and lets you write to it.",
@@ -197,6 +198,7 @@ local ruRU = {
 
 	nav_experimental = "Экспериментально", sec_experimental = "Экспериментальные функции",
 	note_experimental = "Внимание: функции из этого раздела не доработаны и могут работать некорректно. Если что-то пошло не так, выключите их.",
+	copy_notice = "|cffffd100Копирование сообщений|r|n|nЕсли в Windows 11 включена настройка «Бета-версия: Использовать Юникод UTF-8 для поддержки языка во всём мире», клиент WoW 3.3.5a может копировать русский текст в виде нечитаемых символов.|n|nКак исправить: Параметры Windows > Время и язык > Язык и регион > Административные языковые параметры > Изменить язык системы, снимите эту галочку и перезагрузите компьютер.|n|nКопирование можно отключить в настройках («Экспериментально»).",
 	opt_experimentalCopy = "Копирование сообщений и ссылок", tip_experimentalCopy = "Добавляет кнопку копирования к сообщениям и делает адреса сайтов кликабельными. Клиент 3.3.5a может записывать русский текст в буфер обмена в неверной кодировке.",
 	nav_channels = "Каналы", sec_channels = "Вкладки каналов",
 	opt_chanGroup = "Вкладка «Группа / Рейд»", tip_chanGroup = "Добавляет под списком диалогов вкладку с чатом группы и рейда, в которую можно писать.",

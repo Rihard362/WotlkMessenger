@@ -4,7 +4,7 @@ _G.WotlkMessenger = ns
 ns.name = ADDON
 -- Copying (message copy button, clickable addresses) is switched off for now: the 3.3.5a client puts
 -- Cyrillic text on the clipboard in the wrong encoding. The code stays, set to true to enable it again.
-ns.FEATURE_COPY = false
+ns.FEATURE_COPY = true
 ns.version = (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "0.1.0"
 
 ---------------------------------------------------------------- event bus
@@ -57,7 +57,8 @@ local DEFAULTS_GLOBAL = {
 	chanGroup = true,
 	chanGuild = true,
 	chanGlobal = false, -- global and custom channels (tab "Channels"), off by default
-	experimentalCopy = false, -- Experimental: copy button on bubbles and clickable links
+	experimentalCopy = true, -- copy button on bubbles and clickable links
+	copyNoticeShown = false, -- the one-time Windows UTF-8 warning has been shown
 	guildOnlyOnline = true, -- guild tab lists only members that are online
 	-- notifications
 	sound = true, -- our own sound for whispers hidden from chat
@@ -142,6 +143,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			if ns.db.maxConversations == 100 then ns.db.maxConversations = 500 end
 			ns.db.dbVersion = 2
 		end
+		-- 0.11.0: copying works (the garbled text came from the Windows UTF-8 beta option) and is on by default
+		if (ns.db.dbVersion or 0) < 3 then
+			ns.db.experimentalCopy = true
+			ns.db.dbVersion = 3
+		end
 		-- 0.8.0: conversations that never had a message (opened from the rosters) are not contacts
 		for key, c in pairs(ns.cdb.contacts) do
 			local h = ns.cdb.history[key]
@@ -154,7 +160,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			ns.cdb.selected = nil
 		end
 		ns.ready = true
-		ns.FEATURE_COPY = ns.db.experimentalCopy and true or false
+		ns.FEATURE_COPY = ns.db.experimentalCopy ~= false
 		ns.Fire("DB_READY")
 	elseif event == "PLAYER_LOGIN" then
 		ns.Fire("LOGIN")

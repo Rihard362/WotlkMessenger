@@ -286,6 +286,22 @@ local function stopHover(fr)
 	end
 end
 
+-- colours of the link kinds that have no item quality
+local LINK_COLOR = {
+	quest = "ffffff00", spell = "ff71d5ff", achievement = "ffffff00", talent = "ff4e96f7",
+	enchant = "ffffd000", trade = "ffffd000", glyph = "ff66bbff",
+}
+function Links.FullLink(data, text)
+	if type(data) ~= "string" or not text then return nil end
+	local kind = data:match("^(%a+):")
+	if kind == "item" and GetItemInfo then
+		local _, link = GetItemInfo(data)
+		if link then return link end
+	end
+	local color = LINK_COLOR[kind] or "ffffffff"
+	return "|c" .. color .. "|H" .. data .. "|h" .. text .. "|h|r"
+end
+
 -- Click on a link: player links open our conversation, everything else goes to the default handler.
 function Links.Activate(data, text, button)
 	if data:sub(1, 4) == "url:" then
@@ -301,15 +317,17 @@ function Links.Activate(data, text, button)
 		end
 		return
 	end
-	if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink and text then
+	-- the default handlers (Ctrl-click preview, Shift-click into the chat box, tooltips) expect the
+	-- whole coloured hyperlink, not just the "[name]" label
+	local full = Links.FullLink(data, text)
+	if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink and full then
 		-- shift-click: put the link into the composer if it has focus
-		local link = data and text and ("|H" .. data .. "|h" .. text .. "|h")
-		if ns.Composer and ns.Composer.InsertLink and link and ns.Composer.InsertLink(link) then
+		if ns.Composer and ns.Composer.InsertLink and ns.Composer.InsertLink(full) then
 			return
 		end
 	end
 	if SetItemRef then
-		SetItemRef(data, text or "", button or "LeftButton")
+		SetItemRef(data, full or text or "", button or "LeftButton")
 	end
 end
 
