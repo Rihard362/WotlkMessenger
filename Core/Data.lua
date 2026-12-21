@@ -179,10 +179,12 @@ function Data.AddChannelMessage(key, sender, dir, text, classFile)
 	-- 0 = keep everything (global channels: only the latest RT_MAX, they are never saved)
 	local max = Data.IsGlobal(key) and RT_MAX or (ns.db.maxHistory or 0)
 	if max > 0 and #h > max then
+		local before = #h
 		table.remove(h, 1)
 		while #h > max do
 			table.remove(h, 1)
 		end
+		if c.seen then c.seen = math.max(0, c.seen - (before - #h)) end
 	end
 	if dir ~= "sys" then
 		c.last = entry.t
@@ -205,7 +207,7 @@ function Data.ClearChannel(key)
 		ns.cdb.history[key] = {}
 	end
 	if c then
-		c.preview, c.last, c.unread, c.lastDir = "", nil, 0, nil
+		c.preview, c.last, c.unread, c.lastDir, c.seen = "", nil, 0, nil, nil
 	end
 	ns.Fire("CONTACT_REMOVED", key)
 	ns.Fire("UNREAD_CHANGED", key)
@@ -315,10 +317,12 @@ function Data.AddMessage(name, dir, text, classFile, canonicalName)
 	-- 0 = keep everything
 	local max = ns.db.maxHistory or 0
 	if max > 0 and #h > max then
+		local before = #h
 		table.remove(h, 1)
 		while #h > max do
 			table.remove(h, 1)
 		end
+		if c.seen then c.seen = math.max(0, c.seen - (before - #h)) end
 	end
 	if dir ~= "sys" then
 		c.last = entry.t
@@ -350,9 +354,32 @@ function Data.GetContacts()
 	return list
 end
 
+-- index of the first unread incoming message (counted back from the end of the history)
+function Data.FirstUnread(key)
+	local c = store(key)[key]
+	local unread = c and c.unread or 0
+	if unread <= 0 then
+		return nil
+	end
+	local h = Data.GetHistory(key)
+	local left = unread
+	for i = #h, 1, -1 do
+		if h[i].d == "in" then
+			left = left - 1
+			if left == 0 then
+				return i
+			end
+		end
+	end
+	return (#h > 0) and 1 or nil
+end
+-- where the unread messages started, kept for the conversation view that is about to open
+Data.unreadFrom = {}
+
 function Data.MarkRead(key)
 	local c = store(key)[key]
 	if c and (c.unread or 0) > 0 then
+		Data.unreadFrom[key] = Data.FirstUnread(key)
 		c.unread = 0
 		ns.Fire("UNREAD_CHANGED", key)
 	end

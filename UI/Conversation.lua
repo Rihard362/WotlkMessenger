@@ -4,7 +4,7 @@ local Theme, Anim, Data, Util, L, Widgets = ns.Theme, ns.Anim, ns.Data, ns.Util,
 local Conv = {}
 ns.Conversation = Conv
 
-local scroll, child, header, hint, holder
+local scroll, child, header, hint, holder, jump
 local items, used = {}, 0
 local S = {} -- layout state: y, lastDay, lastDir, lastT, width, who
 local pendingBottom, relayoutAt = 0, nil
@@ -132,7 +132,8 @@ local function placeItem(it, h)
 	S.y = S.y + h
 end
 
-local function addDay(t)
+-- a separator line with a centred label: the day, or "New messages"
+local function addLine(label, labelColor, lineColor)
 	local th = Theme.Get()
 	local it = acquire()
 	it.box:Hide()
@@ -140,12 +141,12 @@ local function addDay(t)
 	it.lineL:Show()
 	it.lineR:Show()
 	Theme.Font(it.label, "small")
-	it.label:SetTextColor(th.c.muted[1], th.c.muted[2], th.c.muted[3])
-	it.label:SetText(Util.DayLabel(t, L))
+	it.label:SetTextColor(labelColor[1], labelColor[2], labelColor[3])
+	it.label:SetText(label)
 	it.label:ClearAllPoints()
 	it.label:SetPoint("CENTER", it, "CENTER", 0, 0)
-	Theme.Fill(it.lineL, th.c.separator)
-	Theme.Fill(it.lineR, th.c.separator)
+	Theme.Fill(it.lineL, lineColor)
+	Theme.Fill(it.lineR, lineColor)
 	it.lineL:SetHeight(1)
 	it.lineR:SetHeight(1)
 	it.lineL:ClearAllPoints()
@@ -160,6 +161,16 @@ local function addDay(t)
 	S.y = S.y + 2
 	S.lastDir = nil
 	return it
+end
+
+local function addDay(t)
+	local th = Theme.Get()
+	return addLine(Util.DayLabel(t, L), th.c.muted, th.c.separator)
+end
+
+local function addNewMarker()
+	local th = Theme.Get()
+	return addLine(L.new_messages, th.c.accent, th.c.accent)
 end
 
 local function addSystem(entry)
@@ -304,6 +315,10 @@ local function layoutEntry(entry, animate, idx)
 		S.lastDay = Util.DayKey(entry.t)
 		addDay(entry.t)
 	end
+	if idx and idx == S.unreadFrom then
+		S.divY = S.y
+		addNewMarker()
+	end
 	if entry.d == "sys" then
 		return addSystem(entry)
 	end
@@ -323,6 +338,118 @@ end
 local function scrollToBottom()
 	following = true
 	pendingBottom = 3
+end
+
+---------------------------------------------------------------- last seen message, "jump to latest" button
+-- index of the last message that is on screen (its top is above the bottom edge of the view)
+local function bottomIdx()
+	if not S.ys or not S.first then
+		return nil
+	end
+	local yb = (scroll:GetVerticalScroll() or 0) + (scroll:GetHeight() or 0)
+	for idx = S.last, S.first, -1 do
+		local ey = S.ys[idx]
+		if ey and ey < yb - 10 then
+			return idx
+		end
+	end
+	return S.first
+end
+
+-- remembers where the reader is, so the chat opens there next time (not for global channels)
+local function trackSeen()
+	local key = ns.cdb.selected
+	local c = key and Data.Lookup(key)
+	if not c or Data.IsGlobal(key) or not S.first then
+		return
+	end
+	local n = #Data.GetHistory(key)
+	local idx = bottomIdx()
+	if not idx then
+		return
+	end
+	local range = scroll:GetVerticalScrollRange() or 0
+	if S.last >= n and (scroll:GetVerticalScroll() or 0) >= range - 6 then
+		idx = n
+	end
+	c.seen = idx
+end
+
+function Conv.UpdateJump()
+	if not jump then
+		return
+	end
+	local key = ns.cdb.selected
+	local n = key and #Data.GetHistory(key) or 0
+	if not S.first or n == 0 or hint:IsShown() then
+		jump:Hide()
+		return
+	end
+	local range = scroll:GetVerticalScrollRange() or 0
+	local off = scroll:GetVerticalScroll() or 0
+	if S.last >= n and off >= range - 40 then
+		jump:Hide()
+		return
+	end
+	-- incoming messages below the visible part that are new in this visit
+	local h = Data.GetHistory(key)
+	local count = 0
+	local from = math.max((bottomIdx() or 0) + 1, S.newStart or (n + 1))
+	for idx = n, from, -1 do
+		if h[idx].d == "in" then
+			count = count + 1
+		end
+	end
+	if count > 0 then
+		jump.badge.text:SetText(count > 99 and "99+" or tostring(count))
+		jump.badge:SetWidth(math.max(18, jump.badge.text:GetStringWidth() + 10))
+		jump.badge:Show()
+	else
+		jump.badge:Hide()
+	end
+	jump:Show()
+end
+
+-- puts the view on the first unread message (divider) or on the message that was seen last
+local function applyTarget()
+	if not S.target or not S.ys then
+		return
+	end
+	scroll:UpdateScrollChildRect()
+	local range = scroll:GetVerticalScrollRange() or 0
+	local viewH = scroll:GetHeight() or 300
+	local y
+	if S.target == "divider" and S.divY then
+		y = S.divY - viewH * 0.2
+	elseif S.target == "seen" and S.seenIdx then
+		y = (S.ys[S.seenIdx + 1] or S.y) - viewH
+	end
+	if not y then
+		return
+	end
+	y = math.max(0, math.min(y, range))
+	programmatic = true
+	scroll:SetVerticalScroll(y)
+	programmatic = false
+	local key = ns.cdb.selected
+	following = S.last >= (key and #Data.GetHistory(key) or 0) and y >= range - 6
+	trackSeen()
+	Conv.UpdateJump()
+end
+
+function Conv.JumpToLatest()
+	local key = ns.cdb.selected
+	S.target = nil
+	S.targetTicks = 0
+	S.first, S.last = nil, nil
+	S.newStart = (key and #Data.GetHistory(key) or 0) + 1
+	following = true
+	local c = key and Data.Lookup(key)
+	if c and not Data.IsGlobal(key) then
+		c.seen = #Data.GetHistory(key) -- the reader is at the end now
+	end
+	Conv.Render()
+	trackSeen()
 end
 
 ---------------------------------------------------------------- render
@@ -415,11 +542,30 @@ function Conv.Render(anchor)
 	local c = Data.Lookup(key)
 	local h = c and Data.GetHistory(key) or {}
 	local n = #h
-	if key ~= S.key then
-		S.key = key
-		S.first, S.last = nil, nil
+	if key ~= S.key or S.fresh then
+		-- the conversation is opened: like in Telegram it opens on the first unread message (with a
+		-- "New messages" line) or where the reader stopped last time; otherwise on the newest message
+		S.key, S.fresh = key, false
+		S.first, S.last, S.ys = nil, nil, nil
+		S.unreadFrom, S.target, S.seenIdx, S.divY = nil, nil, nil, nil
 		following = true
 		anchor = nil
+		local stash = key and Data.unreadFrom[key]
+		if key then Data.unreadFrom[key] = nil end
+		if c and n > 0 and not Data.IsGlobal(key) then
+			if stash and stash <= n then
+				S.unreadFrom, S.target = stash, "divider"
+				S.first = math.max(1, stash - 20)
+				S.last = math.min(n, S.first + PAGE + 19)
+				following = false
+			elseif c.seen and c.seen > 0 and c.seen < n then
+				S.seenIdx, S.target = c.seen, "seen"
+				S.first = math.max(1, c.seen - PAGE + 1)
+				S.last = math.min(n, c.seen + PAGE)
+				following = false
+			end
+		end
+		S.newStart = S.unreadFrom or (n + 1)
 	end
 	if not anchor and not following then
 		anchor = captureAnchor()
@@ -440,6 +586,7 @@ function Conv.Render(anchor)
 	end
 	releaseAll()
 	S.ys = {}
+	S.divY = nil
 	S.y, S.lastDay, S.lastDir, S.lastT = 0, nil, nil, nil
 	S.width = contentWidth()
 	child:SetWidth(S.width)
@@ -449,6 +596,7 @@ function Conv.Render(anchor)
 		hint:SetText(L.select_hint)
 		hint:Show()
 		finishHeight()
+		Conv.UpdateJump()
 		return
 	end
 	if n == 0 then
@@ -461,7 +609,10 @@ function Conv.Render(anchor)
 		end
 	end
 	finishHeight()
-	if following then
+	if S.target then
+		S.targetTicks = 3
+		applyTarget()
+	elseif following then
 		scrollToBottom()
 	else
 		pendingBottom = 0
@@ -476,6 +627,7 @@ function Conv.Render(anchor)
 		scroll:SetVerticalScroll(math.max(0, math.min(target, scroll:GetVerticalScrollRange() or 0)))
 		programmatic = false
 	end
+	Conv.UpdateJump()
 end
 
 function Conv.Window()
@@ -524,6 +676,8 @@ local function onMessage(key, entry)
 		if following or entry.d == "out" then
 			following = true
 			scrollToBottom()
+			local cc = Data.Lookup(key)
+			if cc and not Data.IsGlobal(key) then cc.seen = n end
 		end
 		if S.last - S.first + 1 > MAXW + PAGE and following then
 			Conv.Render()
@@ -534,8 +688,10 @@ local function onMessage(key, entry)
 	end
 	if entry.d == "in" then
 		Data.MarkRead(key)
+		Data.unreadFrom[key] = nil -- it is on screen already
 	end
 	Conv.UpdateHeader()
+	Conv.UpdateJump()
 end
 
 ---------------------------------------------------------------- build
@@ -588,6 +744,42 @@ local function build()
 	holder:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -3, 50)
 	child:SetSize(300, 1)
 
+	-- round-ish button at the bottom right: scrolls to the newest message, badge = new messages below
+	jump = CreateFrame("Button", nil, right)
+	jump:SetSize(32, 32)
+	jump:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -18, 10)
+	jump:SetFrameLevel(holder:GetFrameLevel() + 20)
+	jump.icon = jump:CreateTexture(nil, "ARTWORK")
+	jump.icon:SetSize(18, 18)
+	jump.icon:SetPoint("CENTER", jump, "CENTER", 0, 0)
+	jump.icon:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+	jump.badge = CreateFrame("Frame", nil, jump)
+	jump.badge:SetHeight(18)
+	jump.badge:SetPoint("BOTTOM", jump, "TOP", 0, 3)
+	jump.badge.text = jump.badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	jump.badge.text:SetPoint("CENTER", jump.badge, "CENTER", 0, 0)
+	Theme.Bind(function(t)
+		Theme.Backdrop(jump, t.bd.bubble, t.c.bubbleIn, t.c.bubbleInBorder)
+		local m = t.c.muted
+		jump.icon:SetVertexColor(m[1], m[2], m[3])
+		Theme.Backdrop(jump.badge, t.bd.badge, t.c.badge, t.c.badgeBorder)
+		jump.badge.text:SetTextColor(t.c.badgeText[1], t.c.badgeText[2], t.c.badgeText[3])
+	end)
+	jump:SetScript("OnEnter", function(self)
+		local c = Theme.Get().c.title
+		self.icon:SetVertexColor(c[1], c[2], c[3])
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText(L.tip_jump, 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	jump:SetScript("OnLeave", function(self)
+		local m = Theme.Get().c.muted
+		self.icon:SetVertexColor(m[1], m[2], m[3])
+		GameTooltip:Hide()
+	end)
+	jump:SetScript("OnClick", function() Conv.JumpToLatest() end)
+	jump:Hide()
+
 	hint = ns.Theme.Text(right, "ARTWORK")
 	hint:SetPoint("CENTER", holder, "CENTER", 0, 0)
 	hint:SetWidth(260)
@@ -607,6 +799,14 @@ local function build()
 				end
 			end
 		end
+		if S.targetTicks and S.targetTicks > 0 then
+			S.targetTicks = S.targetTicks - 1
+			applyTarget()
+			Conv.UpdateJump()
+			if S.targetTicks == 0 then
+				S.target = nil
+			end
+		end
 		if pendingBottom > 0 then
 			pendingBottom = pendingBottom - 1
 			if following then
@@ -614,6 +814,8 @@ local function build()
 				programmatic = true
 				scroll:SetVerticalScroll(scroll:GetVerticalScrollRange() or 0)
 				programmatic = false
+				trackSeen()
+				Conv.UpdateJump()
 			end
 		end
 	end)
@@ -627,6 +829,9 @@ local function build()
 		local key = ns.cdb.selected
 		local atTail = not S.last or S.last >= (key and #Data.GetHistory(key) or 0)
 		following = atTail and offset >= range - 6
+		S.target, S.targetTicks = nil, 0 -- the reader took over
+		trackSeen()
+		Conv.UpdateJump()
 		if offset < 100 then
 			loadOlder()
 		elseif offset > range - 100 and not atTail then
@@ -651,6 +856,10 @@ ns.On("SELECTION_CHANGED", function()
 end)
 ns.On("WINDOW_SHOWN", function()
 	Conv.Render()
+end)
+-- the next time the window opens the conversation is "opened" again (last seen / unread position)
+ns.On("WINDOW_HIDDEN", function()
+	S.fresh = true
 end)
 ns.On("SETTING_CHANGED", function(key)
 	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" or key == "experimentalCopy" then

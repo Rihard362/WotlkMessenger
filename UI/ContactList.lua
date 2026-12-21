@@ -310,6 +310,9 @@ local function bindRow(row, entry, i)
 	row.time:SetText((entry.roster or isChan) and "" or Util.ListTime(c.last, L))
 
 	local unread = entry.roster and rosterUnread(c.name) or c.unread or 0
+	if isChan and Data.IsGlobal(entry.key) then
+		unread = 0 -- global channels are too busy for a counter
+	end
 	local text = c.preview or ""
 	if c.lastDir == "out" and text ~= "" then
 		text = "|cff8ab4e8>|r " .. text
@@ -382,6 +385,9 @@ end
 
 ---------------------------------------------------------------- tabs
 local TAB_H = 26
+local SEARCH_H, SEARCH_TABS = 28, { contacts = true, guild = true }
+local searchOpen, searchShown, query = false, 0, ""
+local searchBtn, searchBox
 local tabs, tabLine = {}, nil
 local TAB_CHANNEL = { group = "@group", guild = "@guild" }
 local TAB_ORDER = { "contacts", "group", "guild", "channels" }
@@ -419,8 +425,9 @@ function CL.SetTitle(tab, online, total)
 	if CL.addBtn then
 		if tab == "contacts" or tab == "channels" then CL.addBtn:Show() else CL.addBtn:Hide() end
 		CL.addBtn.opts.tip = (tab == "channels") and L.join_channel or L.new_chat
-		CL.title:SetWidth((ns.Window.left:GetWidth() or LEFT_W) - ((tab == "contacts" or tab == "channels") and 50 or 24))
+		CL.title:SetWidth((ns.Window.left:GetWidth() or LEFT_W) - ((tab == "contacts" or tab == "channels") and 50 or 24) - (SEARCH_TABS[tab] and 28 or 0))
 	end
+	CL.LayoutSearchButton(tab)
 	if tab == "contacts" then
 		CL.title:SetText(L.dialogs)
 	elseif tab == "channels" then
@@ -458,14 +465,113 @@ local function makeView(pinned, a, b)
 	}
 end
 
+---------------------------------------------------------------- search (contacts and guild)
+local function searchActive()
+	return query ~= "" and SEARCH_TABS[CL.Tab()] and true or false
+end
+
+local function filtered(list)
+	if not list or not searchActive() then
+		return list
+	end
+	local out = {}
+	for _, e in ipairs(list) do
+		local name = e.c and e.c.name or e.key or ""
+		if name:lower():find(query, 1, true) then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+-- holder (and the search field) follow the current tab layout and the search animation
+function CL.PlaceHolder()
+	local left = ns.Window.left
+	if not left or not holder then
+		return
+	end
+	local top = CL.baseTop or 41
+	holder:ClearAllPoints()
+	holder:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -3, 4)
+	holder:SetPoint("TOPLEFT", left, "TOPLEFT", 3, -(top + searchShown))
+	if searchBox then
+		searchBox:ClearAllPoints()
+		searchBox:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -(top + 2))
+		searchBox:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -(top + 2))
+		searchBox:SetAlpha(math.min(1, searchShown / SEARCH_H))
+		if searchShown <= 0 and not searchOpen then searchBox:Hide() else searchBox:Show() end
+	end
+end
+
+-- open or close the search field (animated); closing clears the filter
+function CL.SetSearch(open, instant)
+	if not searchBox then
+		return
+	end
+	if open and not SEARCH_TABS[CL.Tab()] then
+		open = false
+	end
+	if open == searchOpen and not instant then
+		return
+	end
+	searchOpen = open
+	local from, to = searchShown, open and SEARCH_H or 0
+	if not open then
+		searchBox:ClearFocus()
+		if query ~= "" or searchBox:GetText() ~= "" then
+			query = ""
+			searchBox:SetText("")
+			flag("rebuild")
+		end
+	end
+	if instant then
+		Anim.Cancel(CL, "search")
+		searchShown = to
+		CL.PlaceHolder()
+		return
+	end
+	if open then
+		searchBox:Show()
+	end
+	Anim.Run(CL, "search", 0.18, function(p)
+		searchShown = from + (to - from) * p
+		CL.PlaceHolder()
+	end, function()
+		searchShown = to
+		CL.PlaceHolder()
+		if open then
+			searchBox:SetFocus()
+		end
+	end)
+end
+
+-- the magnifier sits left of the "+" button when that one is visible
+function CL.LayoutSearchButton(tab)
+	if not searchBtn then
+		return
+	end
+	if SEARCH_TABS[tab] then
+		searchBtn:ClearAllPoints()
+		local hasAdd = (tab == "contacts" or tab == "channels")
+		searchBtn:SetPoint("TOPRIGHT", ns.Window.left, "TOPRIGHT", hasAdd and -34 or -6, -8)
+		searchBtn:Show()
+	else
+		searchBtn:Hide()
+		if searchOpen or query ~= "" or searchShown > 0 then
+			CL.SetSearch(false, true)
+		end
+	end
+end
+
 local function rebuildView()
 	local tab = CL.Tab()
 	local emptyText, showLoading, online, total
 	if tab == "contacts" then
-		local list = Data.GetContacts()
+		local all = Data.GetContacts()
+		local list = filtered(all)
 		view = makeView(nil, list)
 		if #list == 0 then
-			emptyText = L.no_conversations
+			emptyText = (#all > 0) and L.search_none or L.no_conversations
 		end
 	elseif tab == "channels" then
 		-- channels themselves are the rows; there is no member list for them
@@ -488,9 +594,15 @@ local function rebuildView()
 			view = makeView(nil, {})
 			emptyText = L.chan_not_in_guild
 		else
-			view = makeView(pinnedEntry("@guild"), list, (not ns.db.guildOnlyOnline) and ready and ns.Presence.GuildOffline() or nil)
+			local searching = searchActive()
+			local offline = (not ns.db.guildOnlyOnline) and ready and ns.Presence.GuildOffline() or nil
+			view = makeView((not searching) and pinnedEntry("@guild") or nil, filtered(list), filtered(offline))
 			if not ready then
 				showLoading = true
+			elseif searching then
+				if view.n == 0 then
+					emptyText = L.search_none
+				end
 			elseif view.n <= 1 then
 				emptyText = L.roster_none_online
 			end
@@ -590,6 +702,9 @@ function CL.SelectTab(tab)
 	if not tabEnabled(tab) then
 		tab = "contacts"
 	end
+	if ns.cdb.tab ~= tab then
+		CL.SetSearch(false, true)
+	end
 	ns.cdb.tab = tab
 	local sel = ns.cdb.selected
 	if tab == "contacts" then
@@ -633,14 +748,14 @@ function CL.LayoutTabs()
 		end
 	end
 	local n = #list
-	holder:ClearAllPoints()
-	holder:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -3, 4)
 	if n <= 1 then
-		holder:SetPoint("TOPLEFT", left, "TOPLEFT", 3, -41)
+		CL.baseTop = 41
+		CL.PlaceHolder()
 		tabLine:Hide()
 		return
 	end
-	holder:SetPoint("TOPLEFT", left, "TOPLEFT", 3, -(41 + TAB_H + 3))
+	CL.baseTop = 41 + TAB_H + 3
+	CL.PlaceHolder()
 	tabLine:ClearAllPoints()
 	tabLine:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -(41 + TAB_H + 1))
 	tabLine:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, -(41 + TAB_H + 1))
@@ -745,6 +860,11 @@ local function process()
 	end
 end
 
+function CL.ViewCount()
+	process()
+	return view and view.n or 0
+end
+
 function CL.Refresh()
 	flag("rebuild")
 	flag("tabs")
@@ -800,6 +920,44 @@ local function build()
 		title:SetFont(t.font, 14, "")
 		title:SetTextColor(t.c.title[1], t.c.title[2], t.c.title[3])
 	end)
+
+	searchBtn = Widgets.Button(left, {
+		name = "WotlkMessengerSearch", w = 26, h = 24, icon = Theme.MEDIA .. "search", kind = "ghost",
+		tip = L.tip_search, tipAnchor = "ANCHOR_RIGHT",
+		onClick = function()
+			CL.SetSearch(not searchOpen)
+		end,
+	})
+	searchBtn:SetPoint("TOPRIGHT", left, "TOPRIGHT", -34, -8)
+	searchBtn:Hide()
+	CL.searchBtn = searchBtn
+
+	searchBox = Widgets.EditBox(left, { name = "WotlkMessengerSearchBox", h = 24, maxLetters = 40 })
+	searchBox:Hide()
+	searchBox.hint = ns.Theme.Text(searchBox, "OVERLAY")
+	searchBox.hint:SetPoint("LEFT", searchBox, "LEFT", 8, 0)
+	searchBox.hint:SetText(L.search_ph)
+	Theme.Bind(function(t)
+		searchBox.hint:SetFont(t.font, 12, "")
+		searchBox.hint:SetTextColor(t.c.muted[1], t.c.muted[2], t.c.muted[3])
+	end)
+	searchBox:SetScript("OnTextChanged", function(self)
+		local text = self:GetText() or ""
+		if text == "" then self.hint:Show() else self.hint:Hide() end
+		local q = Util.Trim(text):lower()
+		if q ~= query then
+			query = q
+			if scroll then scroll:SetVerticalScroll(0) end
+			flag("rebuild")
+		end
+	end)
+	searchBox:SetScript("OnEscapePressed", function()
+		CL.SetSearch(false)
+	end)
+	searchBox:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	CL.searchBox = searchBox
 
 	local sep = left:CreateTexture(nil, "ARTWORK")
 	sep:SetHeight(1)
