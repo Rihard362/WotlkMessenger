@@ -709,8 +709,9 @@ function CL.SelectTab(tab)
 	local sel = ns.cdb.selected
 	if tab == "contacts" then
 		if sel and Data.IsChannel(sel) then
-			local first = Data.GetContacts()[1]
-			ns.Window.Select(first and first.key or nil)
+			-- the dialog that was open (and not closed on purpose) comes back, otherwise none is picked
+			local last = ns.cdb.lastContact
+			ns.Window.Select(last and ns.cdb.contacts[last] and last or nil)
 		end
 	elseif tab == "channels" then
 		if not (sel and Data.IsGlobal(sel)) then

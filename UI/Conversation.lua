@@ -553,15 +553,19 @@ function Conv.Render(anchor)
 		local stash = key and Data.unreadFrom[key]
 		if key then Data.unreadFrom[key] = nil end
 		if c and n > 0 and not Data.IsGlobal(key) then
-			if stash and stash <= n then
+			local seen = c.seen and c.seen > 0 and c.seen < n and c.seen or nil
+			if seen and (not stash or seen < stash - 1) then
+				-- the reader left the chat scrolled up (above the unread ones): come back to that place;
+				-- the button counter and the line still show what is new
+				S.seenIdx, S.target = seen, "seen"
+				if stash and stash <= n then S.unreadFrom = stash end
+				S.first = math.max(1, seen - PAGE + 1)
+				S.last = math.min(n, seen + PAGE)
+				following = false
+			elseif stash and stash <= n then
 				S.unreadFrom, S.target = stash, "divider"
 				S.first = math.max(1, stash - 20)
 				S.last = math.min(n, S.first + PAGE + 19)
-				following = false
-			elseif c.seen and c.seen > 0 and c.seen < n then
-				S.seenIdx, S.target = c.seen, "seen"
-				S.first = math.max(1, c.seen - PAGE + 1)
-				S.last = math.min(n, c.seen + PAGE)
 				following = false
 			end
 		end

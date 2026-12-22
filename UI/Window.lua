@@ -34,15 +34,43 @@ function W.BaseAlpha()
 	return ns.db.windowAlpha or 1
 end
 
+-- Esc goes through UISpecialFrames, which hides every listed frame that is shown. A hidden-by-Esc
+-- proxy frame lets the first press close the open dialog and the next one close the window.
+local escProxy
 local function setEscape(on)
-	local name = "WotlkMessengerWindow"
+	local name = "WotlkMessengerEscape"
 	for i = #UISpecialFrames, 1, -1 do
-		if UISpecialFrames[i] == name then
+		if UISpecialFrames[i] == name or UISpecialFrames[i] == "WotlkMessengerWindow" then
 			table.remove(UISpecialFrames, i)
 		end
 	end
+	if not escProxy then
+		escProxy = CreateFrame("Frame", name, UIParent)
+		escProxy:SetSize(1, 1)
+		escProxy:Hide()
+		escProxy:SetScript("OnHide", function(self)
+			if W.frame and W.frame:IsShown() then
+				if ns.cdb.selected and not W.inSettings then
+					ns.cdb.lastContact = nil -- closed on purpose: not restored
+					W.Select(nil)
+					self:Show() -- one press closed the dialog only; the window stays
+				else
+					W.frame:Hide()
+				end
+			end
+		end)
+	end
 	if on then
 		tinsert(UISpecialFrames, name)
+		if W.frame and W.frame:IsShown() then escProxy:Show() end
+	else
+		escProxy:Hide()
+	end
+end
+
+function W.SyncEscape()
+	if escProxy and W.frame and W.frame:IsShown() and ns.db.escapeCloses ~= false then
+		escProxy:Show()
 	end
 end
 
@@ -338,6 +366,7 @@ local function build()
 		if ns.activeKey then
 			Data.MarkRead(ns.activeKey)
 		end
+		W.SyncEscape()
 		ns.Fire("WINDOW_SHOWN")
 		local t = Theme.Get().anim
 		local base = W.BaseAlpha()
@@ -358,6 +387,7 @@ local function build()
 	end)
 	f:SetScript("OnHide", function(self)
 		Anim.Cancel(self, "open")
+		if escProxy then escProxy:Hide() end
 		Anim.Cancel(self, "fade")
 		self:SetAlpha(W.BaseAlpha())
 		ns.activeKey = nil
@@ -373,6 +403,9 @@ end
 ---------------------------------------------------------------- selection / open / close
 function W.Select(key)
 	ns.cdb.selected = key
+	if key and key:sub(1, 1) ~= "@" and key:sub(1, 1) ~= "#" then
+		ns.cdb.lastContact = key -- reopened when the contacts tab is entered again
+	end
 	if W.frame and W.frame:IsShown() then
 		ns.activeKey = key
 		if key then
