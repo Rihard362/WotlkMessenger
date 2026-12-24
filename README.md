@@ -2,8 +2,9 @@
 
 Мессенджер для личных сообщений и чатов группы и гильдии для клиента **3.3.5a** (Interface 30300).
 
-> **Бета-версия.** Аддон уже полностью работает, но ещё дорабатывается: если встретите ошибку, сообщите о ней в Issues.
 *A whisper messenger with chat history for WoW 3.3.5a.*
+
+> **Бета-версия.** Аддон уже полностью работает, но ещё дорабатывается: если встретите ошибку, сообщите о ней в Issues.
 
 <p align="center">
   <img src="screenshots/contacts.png" alt="Контакты" width="48%">
@@ -12,6 +13,9 @@
 <p align="center">
   <img src="screenshots/channels.png" alt="Глобальные каналы" width="48%">
   <img src="screenshots/settings.png" alt="Настройки" width="48%">
+</p>
+<p align="center">
+  <sub>Скриншоты сделаны с темой «DragonUI: Forever».</sub>
 </p>
 
 ## Возможности
