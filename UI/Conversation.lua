@@ -460,6 +460,7 @@ end
 function Conv.UpdateHeader()
 	local key = ns.cdb.selected
 	local c = Data.Lookup(key)
+	if header.badge then header.badge:Hide() end
 	if not c then
 		header:Hide()
 		return
@@ -530,7 +531,7 @@ function Conv.UpdateBadge(c)
 	local mode
 	if ns.Comm.HasAddon(c.name) then
 		mode = "uses"
-	elseif ns.db.showInviteLink ~= false and (c.inviteSent or ns.Comm.NoAnswer(c.name)) then
+	elseif ns.db.showInviteLink ~= false and (c.inviteSent or (ns.Comm.NoAnswer(c.name) and not (ns.Presence and ns.Presence.Get(c.name) == "off"))) then
 		mode = c.inviteSent and "sent" or "invite"
 	end
 	if not mode then
