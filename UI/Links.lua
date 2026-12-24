@@ -238,7 +238,8 @@ function Links.AtCursor(region)
 end
 
 ---------------------------------------------------------------- behaviour
-local TOOLTIP_TYPES = { item = true, spell = true, quest = true, achievement = true, enchant = true, talent = true, trade = true, glyph = true, unit = true }
+-- "trade" is deliberately absent: GameTooltip:SetHyperlink opens the profession window for it
+local TOOLTIP_TYPES = { item = true, spell = true, quest = true, achievement = true, enchant = true, talent = true, glyph = true, unit = true }
 
 local function showTip(owner, data)
 	if data:sub(1, 4) == "url:" then
