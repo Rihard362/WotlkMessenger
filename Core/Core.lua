@@ -53,6 +53,11 @@ local DEFAULTS_GLOBAL = {
 	autoOpenOutgoing = false,
 	showAutoReplies = true,
 	showOfflineNotice = true,
+	addonComm = true, -- hidden messages to players who also use the messenger
+	sendTyping = true,
+	sendRead = true,
+	showReadMarks = true,
+	showInviteLink = true,
 	-- channels (extra tabs under the dialog list)
 	chanGroup = true,
 	chanGuild = true,

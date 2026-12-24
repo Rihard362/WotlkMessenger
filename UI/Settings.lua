@@ -262,6 +262,12 @@ local PAGES = {
 			a.header("sec_special")
 			a.toggle("showAutoReplies")
 			a.toggle("showOfflineNotice")
+			a.header("sec_comm")
+			a.toggle("addonComm")
+			a.toggle("sendTyping")
+			a.toggle("sendRead")
+			a.toggle("showReadMarks")
+			a.toggle("showInviteLink")
 		end,
 	},
 	{

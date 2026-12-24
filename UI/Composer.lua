@@ -130,9 +130,17 @@ local function build()
 			ph:Show()
 		end
 	end)
-	edit:HookScript("OnTextChanged", function(self)
-		if self:GetText() ~= "" then
+	edit:HookScript("OnTextChanged", function(self, userInput)
+		local text = self:GetText()
+		if text ~= "" then
 			ph:Hide()
+			local key = ns.cdb.selected
+			if userInput ~= false and ns.Comm and key and not ns.Data.IsChannel(key) and text:sub(1, 1) ~= "/" then
+				local c = ns.Data.Lookup(key)
+				if c and c.name then
+					ns.Comm.Typing(c.name)
+				end
+			end
 		end
 	end)
 

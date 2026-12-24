@@ -211,7 +211,11 @@ local function addMessage(entry, grouped)
 	it.text:SetTextColor(c.bubbleText[1], c.bubbleText[2], c.bubbleText[3])
 	it.time:SetTextColor(c.timestamp[1], c.timestamp[2], c.timestamp[3])
 	local showTime = ns.db.showTimestamps ~= false
-	it.time:SetText(showTime and Util.Clock(entry.t) or "")
+	local clock = showTime and Util.Clock(entry.t) or ""
+	if out and showTime and ns.db.showReadMarks ~= false and entry.t <= (S.peerRead or -1) then
+		clock = clock .. " |TInterface\\Buttons\\UI-CheckBox-Check:12:12:0:-1|t"
+	end
+	it.time:SetText(clock)
 
 	local frac = (ns.db.bubbleWidth or 74) / 100
 	local maxTW = math.floor(S.width * frac) - pad.padX * 2
@@ -503,11 +507,53 @@ function Conv.UpdateHeader()
 	end
 	local cls = c.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class]
 	local stText = st and L["st_" .. st]
-	if stText and cls then
+	if ns.Comm and ns.db.addonComm ~= false and ns.Comm.IsTyping(c.name) then
+		header.sub:SetText("|cff7fd1ff" .. L.typing .. "|r")
+	elseif stText and cls then
 		header.sub:SetText(cls .. "  |  " .. stText)
 	else
 		header.sub:SetText(stText or cls or "")
 	end
+	Conv.UpdateBadge(c)
+end
+
+-- "(Uses WM)" / "(Invite to WM)" / "(Invite sent)" next to the name
+function Conv.UpdateBadge(c)
+	local b = header and header.badge
+	if not b then
+		return
+	end
+	if not c or Data.IsChannel(ns.cdb.selected) or not ns.Comm or ns.db.addonComm == false then
+		b:Hide()
+		return
+	end
+	local mode
+	if ns.Comm.HasAddon(c.name) then
+		mode = "uses"
+	elseif ns.db.showInviteLink ~= false and (c.inviteSent or ns.Comm.NoAnswer(c.name)) then
+		mode = c.inviteSent and "sent" or "invite"
+	end
+	if not mode then
+		b:Hide()
+		return
+	end
+	local t = Theme.Get()
+	local col = t.c.muted
+	local text = L.wm_uses
+	if mode == "invite" then
+		col, text = t.c.accent, L.wm_invite
+	elseif mode == "sent" then
+		text = L.wm_invite_sent
+	end
+	b.mode = mode
+	b.fs:SetFont(t.font, 11, "")
+	b.fs:SetText("(" .. text .. ")")
+	b.fs:SetTextColor(col[1], col[2], col[3])
+	b:SetSize(math.max(20, b.fs:GetStringWidth() + 2), 14)
+	b:ClearAllPoints()
+	b:SetPoint("LEFT", header.name, "LEFT", (header.name:GetStringWidth() or 0) + 8, 0)
+	b:EnableMouse(mode == "invite")
+	b:Show()
 end
 
 -- Only a window of the history is drawn: the newest PAGE messages first, older/newer pages are
@@ -595,6 +641,7 @@ function Conv.Render(anchor)
 	S.width = contentWidth()
 	child:SetWidth(S.width)
 	S.who = c and not Data.IsChannel(key) and c.name or nil
+	S.peerRead = c and not Data.IsChannel(key) and c.peerRead or nil
 	Conv.UpdateHeader()
 	if not c then
 		hint:SetText(L.select_hint)
@@ -712,6 +759,27 @@ local function build()
 	header.name = ns.Theme.Text(header, "ARTWORK")
 	header.name:SetPoint("TOPLEFT", header.avatar, "TOPRIGHT", 8, 1)
 	header.name:SetJustifyH("LEFT")
+	header.badge = CreateFrame("Button", nil, header)
+	header.badge.fs = header.badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	header.badge.fs:SetPoint("LEFT", header.badge, "LEFT", 0, 0)
+	header.badge:Hide()
+	header.badge:SetScript("OnClick", function(self)
+		local key = ns.cdb.selected
+		local c = Data.Lookup(key)
+		if self.mode == "invite" and c and not Data.IsChannel(key) then
+			c.inviteSent = true
+			ns.Send(c.name, L.wm_invite_text)
+			Conv.UpdateBadge(c)
+		end
+	end)
+	header.badge:SetScript("OnEnter", function(self)
+		if self.mode == "invite" then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(L.wm_invite_tip, 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end
+	end)
+	header.badge:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	header.sub = ns.Theme.Text(header, "ARTWORK")
 	header.sub:SetPoint("BOTTOMLEFT", header.avatar, "BOTTOMRIGHT", 8, -1)
 	local sep = right:CreateTexture(nil, "ARTWORK")
@@ -880,6 +948,21 @@ end)
 ns.On("CONTACT_REMOVED", function()
 	if child and ns.Window.frame:IsShown() then
 		Conv.Render()
+	end
+end)
+ns.On("COMM_TYPING", function(key)
+	if header and key == ns.cdb.selected then
+		Conv.UpdateHeader()
+	end
+end)
+ns.On("COMM_PEER", function(key)
+	if header and key == ns.cdb.selected then
+		Conv.UpdateHeader()
+	end
+end)
+ns.On("COMM_READ", function(key)
+	if key == ns.cdb.selected and ns.Window.frame and ns.Window.frame:IsShown() then
+		relayoutAt = 0.1
 	end
 end)
 ns.On("PRESENCE_CHANGED", function()

@@ -140,7 +140,7 @@ f:SetScript("OnEvent", function(_, event, msg, sender, _, _, target, _, _, _, _,
 		if notFoundPattern and type(msg) == "string" then
 			local who = msg:match(notFoundPattern)
 			if who and ns.Presence then ns.Presence.Set(who, "off") end
-			if who and ns.db.showOfflineNotice ~= false and Data.GetContact(who) then
+			if who and ns.db.showOfflineNotice ~= false and Data.GetContact(who) and not (ns.Comm and ns.Comm.IsProbing(who)) then
 				Data.AddMessage(who, "sys", L.offline)
 			end
 		end
@@ -158,6 +158,7 @@ function ns.Send(name, text)
 		return false
 	end
 	Data.EnsureContact(name)
+	if ns.Comm then ns.Comm.ClearProbe(name) end
 	for i = 1, #parts do
 		SendChatMessage(parts[i], "WHISPER", nil, name)
 	end

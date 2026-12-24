@@ -73,6 +73,11 @@ local enUS = {
 
 	sec_storage = "Storage", sec_time = "Time and language", sec_data = "Data", sec_theme = "Theme",
 	sec_size = "Size and transparency", sec_chat = "Chat", sec_sound = "Sound", sec_alerts = "Alerts",
+	sec_comm = "Other Wotlk Messenger users", opt_addonComm = "Exchange hidden messages with other users of the messenger", tip_addonComm = "Hidden messages (they never appear in chat) tell the other player that you use the messenger and let you see \"typing\" and \"read\". They are sent only to the player you are chatting with and only when he is online. Without this nothing below works.",
+	opt_sendTyping = "Show the other player that I am typing", opt_sendRead = "Tell the other player that I read his messages", opt_showReadMarks = "Show check marks on read messages", tip_showReadMarks = "A check mark next to the time of your message: the other player has read it (works only if he also has the messenger).",
+	opt_showInviteLink = "Show the invitation link", tip_showInviteLink = "Shows \"(Invite to WM)\" in the dialog header if the other player has no messenger. Clicking it whispers him a short message about the addon.",
+	typing = "typing...", wm_uses = "Uses WM", wm_invite = "Invite to WM", wm_invite_sent = "Invite sent", wm_invite_tip = "Click to whisper this player an invitation to Wotlk Messenger.",
+	wm_invite_text = "Hi! I use Wotlk Messenger for whispers: a messenger window, history, unread badges, \"typing\" and \"read\" marks. Free: github.com/Rihard362/WotlkMessenger - install it and we get all of it between us.",
 	sec_incoming = "Incoming and outgoing", sec_special = "Special messages", sec_window = "Window",
 	sec_input = "Input", sec_rules = "Rules", sec_look = "Look", sec_position = "Position",
 
@@ -226,6 +231,11 @@ local ruRU = {
 
 	sec_storage = "Хранение", sec_time = "Время и язык", sec_data = "Данные", sec_theme = "Тема",
 	sec_size = "Размер и прозрачность", sec_chat = "Чат", sec_sound = "Звук", sec_alerts = "Оповещения",
+	sec_comm = "Другие пользователи Wotlk Messenger", opt_addonComm = "Обмениваться скрытыми сообщениями с другими пользователями мессенджера", tip_addonComm = "Скрытые сообщения (в чате их не видно) сообщают собеседнику, что у вас стоит мессенджер, и позволяют показывать «печатает» и «прочитано». Они отправляются только тому, с кем вы переписываетесь, и только если он в сети. Без этого пункты ниже не работают.",
+	opt_sendTyping = "Показывать собеседнику, что я печатаю", opt_sendRead = "Сообщать собеседнику, что я прочитал его сообщения", opt_showReadMarks = "Показывать галочки у прочитанных сообщений", tip_showReadMarks = "Галочка рядом со временем вашего сообщения: собеседник его прочитал (работает, только если у него тоже стоит мессенджер).",
+	opt_showInviteLink = "Показывать ссылку-приглашение", tip_showInviteLink = "Показывает «(Пригласить в WM)» в заголовке диалога, если у собеседника нет мессенджера. Нажатие отправляет ему короткое сообщение об аддоне.",
+	typing = "печатает...", wm_uses = "Использует WM", wm_invite = "Пригласить в WM", wm_invite_sent = "Приглашение отправлено", wm_invite_tip = "Нажмите, чтобы шепнуть этому игроку приглашение в Wotlk Messenger.",
+	wm_invite_text = "Привет! Я пользуюсь Wotlk Messenger для личных сообщений: окно мессенджера, история, значки непрочитанных, «печатает» и «прочитано». Бесплатно: github.com/Rihard362/WotlkMessenger - поставь, и всё это будет у нас друг с другом.",
 	sec_incoming = "Входящие и исходящие", sec_special = "Служебные сообщения", sec_window = "Окно",
 	sec_input = "Ввод", sec_rules = "Правила", sec_look = "Вид", sec_position = "Положение",
 
