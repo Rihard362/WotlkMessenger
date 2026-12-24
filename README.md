@@ -15,7 +15,7 @@
   <img src="screenshots/settings.png" alt="Настройки" width="48%">
 </p>
 <p align="center">
-  <sub>Скриншоты сделаны с темой «DragonUI: Forever» из аддона <a href="https://github.com/NeticSoul/DragonUI">DragonUI</a>.</sub>
+  <b>Скриншоты сделаны с темой «DragonUI: Forever» из аддона <a href="https://github.com/NeticSoul/DragonUI">DragonUI</a>.</b>
 </p>
 
 ## Возможности
