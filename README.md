@@ -6,10 +6,12 @@
 *A whisper messenger with chat history for WoW 3.3.5a.*
 
 <p align="center">
-  <img src="screenshots/group-chat.png" alt="Чат группы / рейда" width="48%">
+  <img src="screenshots/contacts.png" alt="Контакты" width="48%">
+  <img src="screenshots/guild-chat.png" alt="Чат гильдии" width="48%">
 </p>
 <p align="center">
-  <img src="screenshots/settings.png" alt="Настройки" width="60%">
+  <img src="screenshots/channels.png" alt="Глобальные каналы" width="48%">
+  <img src="screenshots/settings.png" alt="Настройки" width="48%">
 </p>
 
 ## Возможности
