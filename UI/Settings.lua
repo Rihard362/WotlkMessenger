@@ -227,6 +227,7 @@ local PAGES = {
 			a.toggle("showTimestamps")
 			a.toggle("showAvatars")
 			a.toggle("showPresence")
+			a.toggle("mergeMessages")
 			a.toggle("animations")
 		end,
 	},
@@ -259,6 +260,7 @@ local PAGES = {
 			a.toggle("menuWhisper")
 			a.toggle("autoOpenIncoming")
 			a.toggle("autoOpenOutgoing")
+			a.toggle("friendsToContacts")
 			a.header("sec_special")
 			a.toggle("showAutoReplies")
 			a.toggle("showOfflineNotice")

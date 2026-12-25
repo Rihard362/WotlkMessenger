@@ -9,6 +9,7 @@ local Comm = {}
 ns.Comm = Comm
 
 local PREFIX = "WMSG"
+local HELLO_RETRY = 45
 local HELLO_EVERY = 300 -- do not probe the same player more often than every 5 minutes
 local TYPING_EVERY = 3
 local TYPING_TTL = 5
@@ -58,7 +59,9 @@ function Comm.IsProbing(name)
 end
 
 local function send(name, payload)
-	if not enabled() or not name or name == "" or offline(name) then
+	-- no check of the cached "offline" status here: it can be stale (a guild roster read earlier), and a
+	-- message to a player who really is offline only gives an error that is hidden by the filter below
+	if not enabled() or not name or name == "" then
 		return false
 	end
 	sentAt[key(name)] = now()
@@ -75,10 +78,8 @@ function Comm.Hello(name, force)
 		return
 	end
 	local k = key(name)
-	if not force and probed[k] and now() - probed[k] < HELLO_EVERY then
-		return
-	end
-	if offline(name) then
+	-- a player who has not answered is asked again sooner than one who is known to use the messenger
+	if not force and probed[k] and now() - probed[k] < (peers[k] and HELLO_EVERY or HELLO_RETRY) then
 		return
 	end
 	probed[k] = now()
@@ -186,6 +187,8 @@ f:SetScript("OnUpdate", function(self, elapsed)
 		if not peers[k] and not pending[k] and t - at >= PROBE_WAIT then
 			pending[k] = true
 			ns.Fire("COMM_PEER", k)
+		elseif peers[k] or t - at < PROBE_WAIT then
+			pending[k] = nil
 		end
 	end
 end)

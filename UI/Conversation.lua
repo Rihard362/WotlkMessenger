@@ -961,6 +961,12 @@ ns.On("COMM_PEER", function(key)
 		Conv.UpdateHeader()
 	end
 end)
+ns.On("MESSAGE_MERGED", function(key)
+	if key == ns.cdb.selected and ns.Window.frame and ns.Window.frame:IsShown() then
+		relayoutAt = 0.05
+		if following then pendingBottom = 3 end
+	end
+end)
 ns.On("COMM_READ", function(key)
 	if key == ns.cdb.selected and ns.Window.frame and ns.Window.frame:IsShown() then
 		relayoutAt = 0.1

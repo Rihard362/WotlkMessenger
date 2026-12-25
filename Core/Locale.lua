@@ -73,6 +73,8 @@ local enUS = {
 
 	sec_storage = "Storage", sec_time = "Time and language", sec_data = "Data", sec_theme = "Theme",
 	sec_size = "Size and transparency", sec_chat = "Chat", sec_sound = "Sound", sec_alerts = "Alerts",
+	opt_friendsToContacts = "Add friends to the contacts", tip_friendsToContacts = "Players from your friends list are added to the contacts list once, so you can write to them without searching. A contact you delete does not come back.",
+	opt_mergeMessages = "Merge lines sent in a row into one bubble", tip_mergeMessages = "Lines from the same sender that arrive within about two seconds (a pasted damage or healing meter, for example) are shown as one message. Applies to new messages.",
 	sec_comm = "Other Wotlk Messenger users", opt_addonComm = "Exchange hidden messages with other users of the messenger", tip_addonComm = "Hidden messages (they never appear in chat) tell the other player that you use the messenger and let you see \"typing\" and \"read\". They are sent only to the player you are chatting with and only when he is online. Without this nothing below works.",
 	opt_sendTyping = "Show the other player that I am typing", opt_sendRead = "Tell the other player that I read his messages", opt_showReadMarks = "Show check marks on read messages", tip_showReadMarks = "A check mark next to the time of your message: the other player has read it (works only if he also has the messenger).",
 	opt_showInviteLink = "Show the invitation link", tip_showInviteLink = "Shows \"(Invite to WM)\" in the dialog header if the other player has no messenger. Clicking it whispers him a short message about the addon.",
@@ -231,6 +233,8 @@ local ruRU = {
 
 	sec_storage = "Хранение", sec_time = "Время и язык", sec_data = "Данные", sec_theme = "Тема",
 	sec_size = "Размер и прозрачность", sec_chat = "Чат", sec_sound = "Звук", sec_alerts = "Оповещения",
+	opt_friendsToContacts = "Добавлять друзей в контакты", tip_friendsToContacts = "Игроки из списка друзей один раз добавляются в контакты, чтобы им можно было написать без поиска. Удалённый вами контакт обратно не возвращается.",
+	opt_mergeMessages = "Объединять подряд идущие строки в одно сообщение", tip_mergeMessages = "Строки одного отправителя, пришедшие с разницей не более двух секунд (например, вставленный список урона или лечения), показываются одним сообщением. Действует на новые сообщения.",
 	sec_comm = "Другие пользователи Wotlk Messenger", opt_addonComm = "Обмениваться скрытыми сообщениями с другими пользователями мессенджера", tip_addonComm = "Скрытые сообщения (в чате их не видно) сообщают собеседнику, что у вас стоит мессенджер, и позволяют показывать «печатает» и «прочитано». Они отправляются только тому, с кем вы переписываетесь, и только если он в сети. Без этого пункты ниже не работают.",
 	opt_sendTyping = "Показывать собеседнику, что я печатаю", opt_sendRead = "Сообщать собеседнику, что я прочитал его сообщения", opt_showReadMarks = "Показывать галочки у прочитанных сообщений", tip_showReadMarks = "Галочка рядом со временем вашего сообщения: собеседник его прочитал (работает, только если у него тоже стоит мессенджер).",
 	opt_showInviteLink = "Показывать ссылку-приглашение", tip_showInviteLink = "Показывает «(Пригласить в WM)» в заголовке диалога, если у собеседника нет мессенджера. Нажатие отправляет ему короткое сообщение об аддоне.",

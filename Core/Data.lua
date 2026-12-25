@@ -171,10 +171,38 @@ function Data.GlobalUnread()
 end
 
 -- dir: "in" | "out" | "sys"; sender = name of the author (shown inside the bubble)
+-- Lines sent one after another within a moment (a pasted DPS / heal meter, say) become one bubble:
+-- the new text is appended to the previous message of the same sender and direction.
+local MERGE_GAP, MERGE_LINES, MERGE_CHARS = 2, 25, 2000
+
+local function tryMerge(key, h, dir, sender, text)
+	if ns.db.mergeMessages == false or dir == "sys" then
+		return nil
+	end
+	local last = h[#h]
+	if not last or last.d ~= dir or last.s ~= sender then
+		return nil
+	end
+	local t = time()
+	if t - (last.l or last.t) > MERGE_GAP or (last.n or 1) >= MERGE_LINES or #last.m + #text > MERGE_CHARS then
+		return nil
+	end
+	last.m = last.m .. "\n" .. text
+	last.n = (last.n or 1) + 1
+	last.l = t
+	return last
+end
+
 function Data.AddChannelMessage(key, sender, dir, text, classFile)
 	local c = Data.EnsureChannel(key)
-	local entry = { t = time(), d = dir, m = text, s = sender, cl = classFile }
 	local h = Data.GetHistory(key)
+	local merged = tryMerge(key, h, dir, sender, text)
+	if merged then
+		c.preview = Util.Preview(merged.m)
+		ns.Fire("MESSAGE_MERGED", key, merged, c)
+		return merged
+	end
+	local entry = { t = time(), d = dir, m = text, s = sender, cl = classFile }
 	h[#h + 1] = entry
 	-- 0 = keep everything (global channels: only the latest RT_MAX, they are never saved)
 	local max = Data.IsGlobal(key) and RT_MAX or (ns.db.maxHistory or 0)
@@ -311,8 +339,14 @@ function Data.AddMessage(name, dir, text, classFile, canonicalName)
 	if canonicalName and canonicalName ~= "" and dir == "in" and c.name ~= canonicalName then
 		c.name = canonicalName
 	end
-	local entry = { t = time(), d = dir, m = text }
 	local h = Data.GetHistory(key)
+	local merged = tryMerge(key, h, dir, nil, text)
+	if merged then
+		c.preview = Util.Preview(merged.m)
+		ns.Fire("MESSAGE_MERGED", key, merged, c)
+		return merged, key
+	end
+	local entry = { t = time(), d = dir, m = text }
 	h[#h + 1] = entry
 	-- 0 = keep everything
 	local max = ns.db.maxHistory or 0

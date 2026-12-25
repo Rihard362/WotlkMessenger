@@ -288,12 +288,40 @@ end
 local onlineP = toPattern(rawget(_G, "ERR_FRIEND_ONLINE_SS") or "|Hplayer:%s|h[%s]|h has come online.")
 local offlineP = toPattern(rawget(_G, "ERR_FRIEND_OFFLINE_S") or "%s has gone offline.")
 
+-- Friends become contacts once. A contact the player removes later does not come back
+-- (the names already offered are remembered per character).
+function P.SyncFriends()
+	if not ns.ready or not ns.cdb or ns.db.friendsToContacts == false or not GetNumFriends then
+		return
+	end
+	local seen = ns.cdb.friendsSeen
+	if not seen then
+		seen = {}
+		ns.cdb.friendsSeen = seen
+	end
+	for i = 1, GetNumFriends() or 0 do
+		local name, _, class = GetFriendInfo(i)
+		if name and name ~= "" then
+			local k = Data.Key(name)
+			if not seen[k] then
+				seen[k] = true
+				if not Data.GetContact(name) then
+					Data.EnsureContact(name, classFile(class))
+				end
+			end
+		end
+	end
+end
+
 local f = CreateFrame("Frame")
 for _, ev in ipairs({ "FRIENDLIST_UPDATE", "GUILD_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "CHAT_MSG_SYSTEM" }) do
 	pcall(f.RegisterEvent, f, ev)
 end
 local dirty, acc = false, 0
 f:SetScript("OnEvent", function(_, event, msg)
+	if event == "FRIENDLIST_UPDATE" then
+		P.SyncFriends()
+	end
 	if event == "CHAT_MSG_SYSTEM" then
 		if type(msg) == "string" then
 			local plain = msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
