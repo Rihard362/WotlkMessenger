@@ -5,7 +5,7 @@ local W = {}
 ns.Window = W
 
 local LEFT_W = 270
-local MIN_W, MIN_H, MAX_W, MAX_H = 680, 400, 1100, 800
+local MIN_W, MIN_H, MAX_W, MAX_H = 680, 420, 1100, 800
 
 ---------------------------------------------------------------- position
 local function savePosition(f)
@@ -51,8 +51,12 @@ local function setEscape(on)
 		escProxy:SetScript("OnHide", function(self)
 			if W.frame and W.frame:IsShown() then
 				if ns.cdb.selected and not W.inSettings then
-					ns.cdb.lastContact = nil -- closed on purpose: not restored
-					W.Select(nil)
+					if Data.IsArchive(ns.cdb.selected) then
+						W.CloseArchive(true) -- back to the archive list
+					else
+						ns.cdb.lastContact = nil -- closed on purpose: not restored
+						W.Select(nil)
+					end
 					self:Show() -- one press closed the dialog only; the window stays
 				else
 					W.frame:Hide()
@@ -402,6 +406,7 @@ end
 
 ---------------------------------------------------------------- selection / open / close
 function W.Select(key)
+	W.archivePrev = nil
 	ns.cdb.selected = key
 	if key and key:sub(1, 1) ~= "@" and key:sub(1, 1) ~= "#" then
 		ns.cdb.lastContact = key -- reopened when the contacts tab is entered again
@@ -414,6 +419,44 @@ function W.Select(key)
 	end
 	ns.Fire("SELECTION_CHANGED", key)
 end
+
+-- an archived chat (read only) is shown in the conversation view; the open dialog is remembered
+function W.OpenArchive(key)
+	if not Data.IsArchive(key) or not ns.Archive.View(key) then
+		return
+	end
+	if not Data.IsArchive(ns.cdb.selected) then
+		W.archivePrev = { sel = ns.cdb.selected }
+	end
+	ns.Archive.ResetView(key)
+	W.inSettings = false
+	W.UpdateView()
+	ns.Fire("VIEW_CHANGED", false)
+	ns.cdb.selected = key
+	ns.activeKey = nil
+	ns.Fire("SELECTION_CHANGED", key)
+end
+
+function W.CloseArchive(toSettings)
+	if not Data.IsArchive(ns.cdb.selected) then
+		return
+	end
+	local prev = W.archivePrev
+	local sel = prev and prev.sel
+	if sel and not (Data.Lookup(sel) or Data.IsChannel(sel)) then
+		sel = nil
+	end
+	W.Select(sel)
+	if toSettings then
+		W.ShowSettings(true)
+	end
+end
+
+ns.On("WINDOW_HIDDEN", function()
+	if Data.IsArchive(ns.cdb.selected) then
+		W.CloseArchive(false)
+	end
+end)
 
 function W.Show()
 	W.frame:Show()

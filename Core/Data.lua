@@ -29,6 +29,10 @@ function Data.IsChannel(key)
 	return p == "@" or p == "#"
 end
 
+function Data.IsArchive(key)
+	return type(key) == "string" and key:sub(1, 1) == "$"
+end
+
 function Data.IsGlobal(key)
 	return type(key) == "string" and key:sub(1, 1) == "#"
 end
@@ -227,8 +231,16 @@ function Data.AddChannelMessage(key, sender, dir, text, classFile)
 	return entry
 end
 
-function Data.ClearChannel(key)
+function Data.ClearChannel(key, noArchive)
 	local c = store(key)[key]
+	if not noArchive and ns.Archive and not Data.IsGlobal(key) then
+		local h = ns.cdb.history[key]
+		if key == "@group" then
+			ns.Archive.AddGroup(h, ns.Archive.CurrentLeader())
+		elseif key == "@guild" then
+			ns.Archive.AddGuild(ns.Archive.CurrentGuild(), h)
+		end
+	end
 	if Data.IsGlobal(key) then
 		rt.hist[key] = {}
 	else
@@ -275,6 +287,9 @@ end
 
 -- contact or draft for a key (channels included)
 function Data.Lookup(key)
+	if Data.IsArchive(key) then
+		return ns.Archive and ns.Archive.View(key)
+	end
 	return key and (store(key)[key] or drafts[key]) or nil
 end
 
@@ -314,6 +329,9 @@ function Data.EnsureContact(name, classFile)
 end
 
 function Data.GetHistory(key)
+	if Data.IsArchive(key) then
+		return ns.Archive.ViewHistory(key)
+	end
 	if Data.IsGlobal(key) then
 		local h = rt.hist[key]
 		if not h then
@@ -429,8 +447,11 @@ function Data.TotalUnread()
 	return n
 end
 
-function Data.Delete(key)
+function Data.Delete(key, noArchive)
 	if contacts()[key] then
+		if not noArchive and ns.Archive then
+			ns.Archive.AddDialog(key, contacts()[key], ns.cdb.history[key])
+		end
 		contacts()[key] = nil
 		ns.cdb.history[key] = nil
 		if ns.cdb.selected == key then
@@ -452,6 +473,18 @@ function Data.Count()
 end
 
 function Data.Wipe()
+	if ns.Archive then
+		for key, c in pairs(contacts()) do
+			local h = ns.cdb.history[key]
+			if key == "@group" then
+				ns.Archive.AddGroup(h, ns.Archive.CurrentLeader())
+			elseif key == "@guild" then
+				ns.Archive.AddGuild(ns.Archive.CurrentGuild(), h)
+			else
+				ns.Archive.AddDialog(key, c, h)
+			end
+		end
+	end
 	for key in pairs(contacts()) do
 		contacts()[key] = nil
 	end

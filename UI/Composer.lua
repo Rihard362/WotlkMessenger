@@ -4,10 +4,13 @@ local Util, L, Theme, Widgets = ns.Util, ns.L, ns.Theme, ns.Widgets
 local C = {}
 ns.Composer = C
 
-local edit, send
+local edit, send, bar
 
 local function currentName()
 	local key = ns.cdb.selected
+	if ns.Data.IsArchive(key) then
+		return nil
+	end
 	local c = ns.Data.Lookup(key)
 	return c and c.name
 end
@@ -135,7 +138,7 @@ local function build()
 		if text ~= "" then
 			ph:Hide()
 			local key = ns.cdb.selected
-			if userInput ~= false and ns.Comm and key and not ns.Data.IsChannel(key) and text:sub(1, 1) ~= "/" then
+			if userInput ~= false and ns.Comm and key and not ns.Data.IsChannel(key) and not ns.Data.IsArchive(key) and text:sub(1, 1) ~= "/" then
 				local c = ns.Data.Lookup(key)
 				if c and c.name then
 					ns.Comm.Typing(c.name)
@@ -144,9 +147,61 @@ local function build()
 		end
 	end)
 
+	-- archived chat: no input, only "Restore" / "Close"
+	bar = CreateFrame("Frame", nil, right)
+	bar:SetHeight(28)
+	bar:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 8, 9)
+	bar:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -8, 9)
+	bar.close = Widgets.Button(bar, {
+		text = L.btn_close_arc, w = 90, h = 28,
+		onClick = function()
+			ns.Window.CloseArchive(true)
+		end,
+	})
+	bar.close:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+	bar.restore = Widgets.Button(bar, {
+		text = L.btn_restore, w = 120, h = 28, kind = "accent",
+		onClick = function()
+			local key = ns.cdb.selected
+			if ns.Data.IsArchive(key) and ns.Archive.RestoreView(key) then
+				ns.Window.CloseArchive(true)
+			end
+		end,
+	})
+	bar.restore:SetPoint("RIGHT", bar.close, "LEFT", -6, 0)
+	bar.text = ns.Theme.Text(bar, "ARTWORK")
+	bar.text:SetPoint("LEFT", bar, "LEFT", 4, 0)
+	bar.text:SetPoint("RIGHT", bar.restore, "LEFT", -8, 0)
+	bar.text:SetJustifyH("LEFT")
+	bar.text:SetText(L.arc_view_ro)
+	Theme.Bind(function(t)
+		bar.text:SetFont(t.font, 12, "")
+		bar.text:SetTextColor(t.c.muted[1], t.c.muted[2], t.c.muted[3])
+	end)
+	bar:Hide()
+
 	updateState()
+	C.UpdateMode()
 end
 
+function C.UpdateMode()
+	if not bar then
+		return
+	end
+	if ns.Data.IsArchive(ns.cdb.selected) then
+		edit:ClearFocus()
+		edit:Hide()
+		send:Hide()
+		bar:Show()
+	else
+		bar:Hide()
+		edit:Show()
+		send:Show()
+	end
+end
+
+ns.On("SELECTION_CHANGED", function() C.UpdateMode() end)
+ns.On("WINDOW_SHOWN", function() C.UpdateMode() end)
 ns.On("WINDOW_BUILT", build)
 ns.On("SELECTION_CHANGED", function()
 	updateState()

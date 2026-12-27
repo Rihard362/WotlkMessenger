@@ -54,8 +54,9 @@ local DEFAULTS_GLOBAL = {
 	showAutoReplies = true,
 	showOfflineNotice = true,
 	friendsToContacts = true, -- friends are added to the contacts once
+	archiveEnabled = true, -- deleted chats go to the archive (otherwise they are deleted at once)
 	mergeMessages = true, -- lines sent within a moment form one bubble
-	addonComm = true, -- hidden messages to players who also use the messenger
+	addonComm = true, -- hidden messages to players who also use the messenger (listed under "Experimental")
 	sendTyping = true,
 	sendRead = true,
 	showReadMarks = true,
@@ -158,7 +159,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 		-- 0.8.0: conversations that never had a message (opened from the rosters) are not contacts
 		for key, c in pairs(ns.cdb.contacts) do
 			local h = ns.cdb.history[key]
-			if key:sub(1, 1) ~= "@" and (not h or #h == 0) then
+			if key:sub(1, 1) ~= "@" and not c.friend and (not h or #h == 0) then
 				ns.cdb.contacts[key] = nil
 				ns.cdb.history[key] = nil
 			end

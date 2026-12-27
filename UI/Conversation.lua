@@ -441,6 +441,11 @@ local function applyTarget()
 	Conv.UpdateJump()
 end
 
+-- the history of the open conversation was changed from outside (restored, moved): open it afresh
+function Conv.Invalidate()
+	S.fresh = true
+end
+
 function Conv.JumpToLatest()
 	local key = ns.cdb.selected
 	S.target = nil
@@ -466,7 +471,27 @@ function Conv.UpdateHeader()
 		return
 	end
 	header:Show()
+	if Data.IsArchive(key) then
+		-- an archived chat (read only)
+		if header.clear then header.clear:Hide() end
+		if header.dot then header.dot:Hide(); header.dot.ring:Hide() end
+		if c.kind == "d" then
+			ns.ContactList.SetAvatar(header.avatar, c.class)
+			local r, g, b = Util.ClassColor(c.class)
+			header.name:SetTextColor(r, g, b)
+		else
+			header.avatar:SetTexture(c.kind == "g" and "Interface\\Icons\\INV_Shirt_GuildTabard_01" or "Interface\\Icons\\INV_Misc_GroupLooking")
+			header.avatar:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			local t = Theme.Get().c.title
+			header.name:SetTextColor(t[1], t[2], t[3])
+		end
+		header.name:SetText(c.name)
+		header.sub:SetText((c.sub and (c.sub .. "  |  ") or "") .. L.arc_view_ro)
+		if ns.db.showAvatars ~= false then header.avatar:Show() else header.avatar:Hide() end
+		return
+	end
 	if header.clear then
+		header.clear.opts.tip = ns.Archive.Text("clear_history")
 		if Data.IsChannel(key) then header.clear:Show() else header.clear:Hide() end
 	end
 	if Data.IsChannel(key) then
@@ -641,8 +666,9 @@ function Conv.Render(anchor)
 	S.y, S.lastDay, S.lastDir, S.lastT = 0, nil, nil, nil
 	S.width = contentWidth()
 	child:SetWidth(S.width)
-	S.who = c and not Data.IsChannel(key) and c.name or nil
-	S.peerRead = c and not Data.IsChannel(key) and c.peerRead or nil
+	local plain = c and not Data.IsChannel(key) and not Data.IsArchive(key)
+	S.who = plain and c.name or nil
+	S.peerRead = plain and c.peerRead or nil
 	Conv.UpdateHeader()
 	if not c then
 		hint:SetText(L.select_hint)
@@ -801,7 +827,7 @@ local function build()
 				return
 			end
 			ns.Prompt.Show({
-				text = string.format(L.clear_confirm, Data.ChannelName(key)),
+				text = string.format(ns.Archive.Text("clear_confirm"), Data.ChannelName(key)),
 				onAccept = function()
 					Data.ClearChannel(key)
 				end,

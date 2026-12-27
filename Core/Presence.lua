@@ -306,7 +306,8 @@ function P.SyncFriends()
 			if not seen[k] then
 				seen[k] = true
 				if not Data.GetContact(name) then
-					Data.EnsureContact(name, classFile(class))
+					local c = Data.EnsureContact(name, classFile(class))
+					if c then c.friend = true end -- kept without history (see the clean-up at login)
 				end
 			end
 		end

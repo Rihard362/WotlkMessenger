@@ -214,7 +214,7 @@ end)
 
 local function openConversation()
 	local k = ns.cdb and ns.cdb.selected
-	if not k or Data.IsChannel(k) then
+	if not k or Data.IsChannel(k) or Data.IsArchive(k) then
 		return
 	end
 	local c = Data.Lookup(k)

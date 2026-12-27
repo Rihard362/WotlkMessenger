@@ -114,9 +114,9 @@ local function initMenu(self, level)
 		end
 	end)
 	if ns.cdb.contacts[key] then
-		add(L.delete_conv, function()
+		add(ns.Archive.Text("delete_conv"), function()
 			ns.Prompt.Show({
-				text = string.format(L.delete_confirm, name),
+				text = string.format(ns.Archive.Text("delete_confirm"), name),
 				onAccept = function()
 					Data.Delete(key)
 				end,

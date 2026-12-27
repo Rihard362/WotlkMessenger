@@ -26,7 +26,7 @@ end
 
 ---------------------------------------------------------------- control helpers (build a row inside `page`)
 local function pageApi(page)
-	local api = {}
+	local api = { frame = page.frame }
 	local function push(row)
 		page.rows[#page.rows + 1] = row
 		return row
@@ -90,6 +90,9 @@ local function pageApi(page)
 		return push(Widgets.ActionRow(page.frame, {
 			label = L[labelKey], button = L[buttonKey], onClick = onClick, kind = kind, tip = tipKey and L[tipKey],
 		}))
+	end
+	function api.custom(row)
+		return push(row)
 	end
 	function api.stat(key)
 		return push(Widgets.Stat(page.frame, {
@@ -194,9 +197,9 @@ local PAGES = {
 				ReloadUI()
 			end)
 			a.header("sec_data")
-			a.action("opt_clearAll", "btn_delete", function()
+			a.action("opt_clearAll", "btn_archive", function()
 				ns.Prompt.Show({
-					text = L.confirm_clearAll,
+					text = ns.Archive.Text("confirm_clearAll"),
 					onAccept = function()
 						Data.Wipe()
 					end,
@@ -264,12 +267,6 @@ local PAGES = {
 			a.header("sec_special")
 			a.toggle("showAutoReplies")
 			a.toggle("showOfflineNotice")
-			a.header("sec_comm")
-			a.toggle("addonComm")
-			a.toggle("sendTyping")
-			a.toggle("sendRead")
-			a.toggle("showReadMarks")
-			a.toggle("showInviteLink")
 		end,
 	},
 	{
@@ -315,11 +312,36 @@ local PAGES = {
 		end,
 	},
 	{
+		id = "archive", icon = "nav_archive",
+		build = function(a)
+			a.toggle("archiveEnabled")
+			a.action("opt_archiveClear", "btn_delete", function()
+				if ns.Archive.Count() == 0 then
+					return
+				end
+				ns.Prompt.Show({
+					text = L.arc_clear_confirm,
+					onAccept = function()
+						ns.Archive.Clear()
+						S.Relayout()
+					end,
+				})
+			end, "danger")
+			a.custom(ns.ArchiveList(a.frame))
+		end,
+	},
+	{
 		id = "experimental", icon = "nav_experimental",
 		build = function(a)
 			a.header("sec_experimental")
 			a.note("note_experimental")
 			a.toggle("experimentalCopy")
+			a.header("sec_comm")
+			a.toggle("addonComm")
+			a.toggle("sendTyping")
+			a.toggle("sendRead")
+			a.toggle("showReadMarks")
+			a.toggle("showInviteLink")
 		end,
 	},
 	{
@@ -359,6 +381,12 @@ local function layoutPage(page)
 	page.frame:SetSize(width, y + 4)
 	child:SetHeight(y + 12)
 	page.height = y
+end
+
+function S.Relayout()
+	if current and PAGES[current] then
+		layoutPage(PAGES[current])
+	end
 end
 
 function S.SyncPage()
@@ -427,9 +455,9 @@ end
 
 local function makeNavRow(i, page)
 	local r = CreateFrame("Button", nil, nav)
-	r:SetHeight(30)
-	r:SetPoint("TOPLEFT", nav, "TOPLEFT", 4, -(6 + (i - 1) * 32))
-	r:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -4, -(6 + (i - 1) * 32))
+	r:SetHeight(28)
+	r:SetPoint("TOPLEFT", nav, "TOPLEFT", 4, -(6 + (i - 1) * 30))
+	r:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -4, -(6 + (i - 1) * 30))
 	r.bg = r:CreateTexture(nil, "BACKGROUND")
 	r.bg:SetAllPoints(r)
 	r.hover = r:CreateTexture(nil, "BORDER")
