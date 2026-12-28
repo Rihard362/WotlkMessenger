@@ -106,6 +106,7 @@ local function acquire()
 	Anim.Cancel(it.box, "in")
 	Anim.Cancel(it, "fade")
 	it:SetAlpha(1)
+	if it.icon then it.icon:Hide() end
 	it.hasActions, it.entry = false, nil
 	it.actions:Hide()
 	it:Show()
@@ -193,11 +194,17 @@ local function addSystem(entry)
 	return it
 end
 
-local function addMessage(entry, grouped)
+local ICON, ICON_GAP = 28, 6
+
+local function addMessage(entry, grouped, showIcon)
 	local th = Theme.Get()
 	local pad = th.bubble
 	local c = th.c
 	local out = entry.d == "out"
+	local leftMode = ns.db.bubblesLeft == true
+	local right = out and not leftMode -- the side of the bubble
+	local withIcons = ns.db.messageIcons == true
+	local indent = withIcons and (ICON + ICON_GAP) or 0
 	local it = acquire()
 	it.label:Hide()
 	it.lineL:Hide()
@@ -218,7 +225,7 @@ local function addMessage(entry, grouped)
 	it.time:SetText(clock)
 
 	local frac = (ns.db.bubbleWidth or 74) / 100
-	local maxTW = math.floor(S.width * frac) - pad.padX * 2
+	local maxTW = math.floor((S.width - indent) * frac) - pad.padX * 2
 	it.text:SetWidth(0)
 	it.text:SetHeight(0)
 	local body = Util.Linkify(entry.m or "")
@@ -252,12 +259,35 @@ local function addMessage(entry, grouped)
 	it.time:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -pad.padX, pad.padY)
 	it.time:SetWidth(math.max(timeW, 20))
 	box:SetSize(bw, bh)
-	box.side = out and "TOPRIGHT" or "TOPLEFT"
+	box.side = right and "TOPRIGHT" or "TOPLEFT"
+	box.baseX = (right and -8 or 8) + (right and -indent or indent)
 	box:ClearAllPoints()
-	box:SetPoint(box.side, it, box.side, out and -8 or 8, 0)
+	box:SetPoint(box.side, it, box.side, box.baseX, 0)
+
+	-- class icon next to the first message of a series
+	if withIcons then
+		if not it.icon then
+			it.icon = it:CreateTexture(nil, "ARTWORK")
+			it.icon:SetSize(ICON, ICON)
+		end
+		if showIcon then
+			local cls
+			if out then
+				cls = S.myClass
+			else
+				cls = entry.s and entry.cl or S.class
+			end
+			ns.ContactList.SetAvatar(it.icon, cls)
+			it.icon:ClearAllPoints()
+			it.icon:SetPoint(box.side, it, box.side, right and -8 or 8, 0)
+			it.icon:Show()
+		else
+			it.icon:Hide()
+		end
+	end
 
 	S.y = S.y + (grouped and 3 or 7)
-	placeItem(it, bh)
+	placeItem(it, math.max(bh, (withIcons and showIcon) and ICON or 0))
 	S.lastDir = entry.d
 	ns.Links.Attach(box, (not out) and (entry.s or S.who) or nil)
 
@@ -283,12 +313,12 @@ local function addMessage(entry, grouped)
 	end
 	it.actions:SetWidth(2 + (canCopy and 22 or 0) + (canReply and 22 or 0))
 	it.actions:ClearAllPoints()
-	if out then
+	if right then
 		it.actions:SetPoint("TOPRIGHT", box, "TOPLEFT", 1, 0)
 	else
 		it.actions:SetPoint("TOPLEFT", box, "TOPRIGHT", -1, 0)
 	end
-	return it, box, out
+	return it, box, right
 end
 
 local function animateIn(it, box, out)
@@ -297,7 +327,7 @@ local function animateIn(it, box, out)
 		return
 	end
 	local side = box.side
-	local base = out and -8 or 8
+	local base = box.baseX or (out and -8 or 8)
 	local dx = out and th.slide or -th.slide
 	it:SetAlpha(0)
 	Anim.Run(box, "in", th.bubble, function(p)
@@ -327,8 +357,10 @@ local function layoutEntry(entry, animate, idx)
 		return addSystem(entry)
 	end
 	local grouped = S.lastDir == entry.d and S.lastT and (entry.t - S.lastT) < 120
-	local it, box, out = addMessage(entry, grouped)
+	local showIcon = (not grouped) or entry.s ~= S.lastSender
+	local it, box, out = addMessage(entry, grouped, showIcon)
 	S.lastT = entry.t
+	S.lastSender = entry.s
 	if animate then
 		animateIn(it, box, out)
 	end
@@ -663,11 +695,13 @@ function Conv.Render(anchor)
 	releaseAll()
 	S.ys = {}
 	S.divY = nil
-	S.y, S.lastDay, S.lastDir, S.lastT = 0, nil, nil, nil
+	S.y, S.lastDay, S.lastDir, S.lastT, S.lastSender = 0, nil, nil, nil, nil
 	S.width = contentWidth()
 	child:SetWidth(S.width)
 	local plain = c and not Data.IsChannel(key) and not Data.IsArchive(key)
 	S.who = plain and c.name or nil
+	S.class = (plain or (c and c.kind == "d")) and c.class or nil
+	S.myClass = select(2, UnitClass("player"))
 	S.peerRead = plain and c.peerRead or nil
 	Conv.UpdateHeader()
 	if not c then
@@ -961,7 +995,7 @@ ns.On("WINDOW_HIDDEN", function()
 	S.fresh = true
 end)
 ns.On("SETTING_CHANGED", function(key)
-	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" or key == "experimentalCopy" then
+	if key == "fontSize" or key == "bubbleWidth" or key == "showTimestamps" or key == "time24" or key == "showAvatars" or key == "experimentalCopy" or key == "bubblesLeft" or key == "messageIcons" then
 		if child and ns.Window.frame:IsShown() then
 			Conv.Render()
 		end

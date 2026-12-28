@@ -229,6 +229,8 @@ local PAGES = {
 			a.header("sec_chat")
 			a.toggle("showTimestamps")
 			a.toggle("showAvatars")
+			a.toggle("bubblesLeft")
+			a.toggle("messageIcons")
 			a.toggle("showPresence")
 			a.toggle("mergeMessages")
 			a.toggle("animations")

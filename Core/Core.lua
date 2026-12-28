@@ -88,6 +88,8 @@ local DEFAULTS_GLOBAL = {
 	bubbleWidth = 74, -- % of the transcript width
 	showTimestamps = true,
 	showAvatars = true,
+	bubblesLeft = false, -- all bubbles on the left side, also the own ones
+	messageIcons = false, -- class icon next to a series of messages
 	showPresence = true,
 	animations = true,
 	-- behaviour
