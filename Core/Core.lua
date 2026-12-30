@@ -54,6 +54,7 @@ local DEFAULTS_GLOBAL = {
 	showAutoReplies = true,
 	showOfflineNotice = true,
 	friendsToContacts = true, -- friends are added to the contacts once
+	archiveGroupOnLeave = false, -- the group chat goes to the archive when the group is left
 	archiveEnabled = true, -- deleted chats go to the archive (otherwise they are deleted at once)
 	mergeMessages = true, -- lines sent within a moment form one bubble
 	addonComm = true, -- hidden messages to players who also use the messenger (listed under "Experimental")

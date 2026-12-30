@@ -3,8 +3,8 @@ local ADDON, ns = ...
 -- The archive: deleted dialogs and cleared group / guild chats are moved here instead of being lost.
 -- It lives in its own saved-variables file (WotlkMessengerArchiveDB), shared by the whole account:
 --   dialogs[key] = { name, class, archived, history }   (a dialog deleted again is merged into the old one)
---   guilds[realm|guild] = { name, realm, archived, history }   (one history per guild)
---   groups = { { id, t, leader, history }, ... }          (every cleared group chat is a separate record)
+--   guilds = { { t, name, realm, history }, ... }          (every cleared guild chat is a separate record)
+--   groups = { { t, leader, history }, ... }               (every cleared group chat is a separate record)
 local Data, Util = ns.Data, ns.Util
 
 local Arc = {}
@@ -19,6 +19,20 @@ local function db()
 	d.dialogs = d.dialogs or {}
 	d.guilds = d.guilds or {}
 	d.groups = d.groups or {}
+	if not d.guildList then
+		-- older versions kept one merged history per guild (keyed by realm|guild): one record each now
+		local list = {}
+		for _, e in pairs(d.guilds) do
+			if type(e) == "table" then
+				e.t = e.t or e.archived or 0
+				e.archived = e.t
+				list[#list + 1] = e
+			end
+		end
+		table.sort(list, function(a, b) return (a.t or 0) < (b.t or 0) end)
+		d.guilds = list
+		d.guildList = true
+	end
 	return d
 end
 Arc.DB = db
@@ -129,17 +143,8 @@ function Arc.AddGuild(guildName, history)
 		return
 	end
 	local d = db()
-	guildName = guildName or "?"
-	local k = Arc.GuildKey(guildName)
-	local e = d.guilds[k]
-	if e then
-		e.history = Arc.Merge(e.history, history)
-	else
-		e = { name = guildName, realm = realm(), history = history }
-		d.guilds[k] = e
-	end
-	e.archived = time()
-	e.count = #e.history
+	local now = time()
+	d.guilds[#d.guilds + 1] = { t = now, archived = now, name = guildName or "?", realm = realm(), history = history, count = #history }
 	ns.Fire("ARCHIVE_CHANGED")
 end
 
@@ -172,26 +177,34 @@ function Arc.Dialogs()
 	return sorted(db().dialogs)
 end
 
-function Arc.Guilds()
-	return sorted(db().guilds)
-end
-
-function Arc.Groups()
+-- records without a name of their own (group and guild chats): newest first, the key is the position
+local function listOf(records)
 	local list = {}
-	for i, e in ipairs(db().groups) do
+	for i, e in ipairs(records) do
 		list[#list + 1] = { key = i, e = e }
 	end
 	table.sort(list, function(a, b)
-		return (a.e.t or 0) > (b.e.t or 0)
+		local ta, tb = a.e.t or 0, b.e.t or 0
+		if ta ~= tb then
+			return ta > tb
+		end
+		return a.key > b.key
 	end)
 	return list
 end
 
+function Arc.Guilds()
+	return listOf(db().guilds)
+end
+
+function Arc.Groups()
+	return listOf(db().groups)
+end
+
 function Arc.Count()
 	local d = db()
-	local n = #d.groups
+	local n = #d.groups + #d.guilds
 	for _ in pairs(d.dialogs) do n = n + 1 end
-	for _ in pairs(d.guilds) do n = n + 1 end
 	return n
 end
 
@@ -205,8 +218,11 @@ function Arc.DeleteDialog(key)
 	ns.Fire("ARCHIVE_CHANGED")
 end
 
-function Arc.DeleteGuild(key)
-	db().guilds[key] = nil
+function Arc.DeleteGuild(id)
+	local g = db().guilds
+	if g[id] then
+		table.remove(g, id)
+	end
 	ns.Fire("ARCHIVE_CHANGED")
 end
 
@@ -255,8 +271,8 @@ function Arc.RestoreDialog(key)
 	return true
 end
 
-function Arc.RestoreGuild(key)
-	local e = db().guilds[key]
+function Arc.RestoreGuild(id)
+	local e = db().guilds[id]
 	if not e then
 		return false
 	end
@@ -264,7 +280,7 @@ function Arc.RestoreGuild(key)
 	local merged = Arc.Merge(Data.GetHistory("@guild"), e.history)
 	ns.cdb.history["@guild"] = merged
 	touchChannel("@guild", c, merged)
-	db().guilds[key] = nil
+	table.remove(db().guilds, id)
 	ns.Fire("ARCHIVE_CHANGED")
 	return true
 end
@@ -297,7 +313,7 @@ end
 
 function Arc.Parse(key)
 	local kind, id = tostring(key):match("^%$(%a):(.+)$")
-	if kind == "p" then
+	if kind == "p" or kind == "g" then
 		id = tonumber(id)
 	end
 	return kind, id
@@ -308,7 +324,7 @@ local function record(key)
 	local d = db()
 	if kind == "d" then
 		return d.dialogs[id], kind, id
-	elseif kind == "g" then
+	elseif kind == "g" and id then
 		return d.guilds[id], kind, id
 	elseif kind == "p" and id then
 		return d.groups[id], kind, id
@@ -330,8 +346,8 @@ function Arc.View(key)
 		if kind == "d" then
 			v.name = e.name or id
 		elseif kind == "g" then
-			v.name = e.name or id
-			v.sub = e.realm
+			v.name = e.name or "?"
+			v.sub = date("%d.%m.%Y %H:%M", e.t or 0)
 		else
 			v.name = string.format(ns.L.arc_group_head, date("%d.%m.%Y %H:%M", e.t or 0))
 			v.sub = string.format(ns.L.arc_leader, e.leader or ns.L.arc_unknown)
@@ -390,17 +406,64 @@ local function checkGuild()
 	ns.cdb.guildName = name
 end
 
+---------------------------------------------------------------- group left: the group chat goes to the archive
+local function inGroup()
+	return (GetNumRaidMembers and GetNumRaidMembers() or 0) > 0 or (GetNumPartyMembers and GetNumPartyMembers() or 0) > 0
+end
+
+-- roster events come in bursts: they only restart a short timer, the group is looked at once when it runs out
+local groupTimer
+local timerFrame = CreateFrame("Frame")
+timerFrame:Hide()
+
+local function groupLooked()
+	if not ns.ready or not ns.cdb then
+		return
+	end
+	if inGroup() then
+		ns.cdb.inGroup = true
+		Arc.CurrentLeader() -- remembers the leader while the group exists
+	elseif ns.cdb.inGroup then
+		ns.cdb.inGroup = false
+		if ns.db.archiveGroupOnLeave and ns.db.archiveEnabled ~= false and nonEmpty(ns.cdb.history["@group"]) then
+			Data.ClearChannel("@group")
+		end
+	end
+end
+
+timerFrame:SetScript("OnUpdate", function(self, dt)
+	groupTimer = groupTimer - dt
+	if groupTimer <= 0 then
+		self:Hide()
+		groupTimer = nil
+		groupLooked()
+	end
+end)
+
+local function groupEvent()
+	if not ns.ready then
+		return
+	end
+	-- leaving is confirmed a little later: the group count can be wrong for a moment (zone change, loading screen)
+	groupTimer = inGroup() and 0.5 or 2
+	timerFrame:Show()
+end
+
 local f = CreateFrame("Frame")
 for _, ev in ipairs({ "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PARTY_LEADER_CHANGED" }) do
 	pcall(f.RegisterEvent, f, ev)
 end
 f:SetScript("OnEvent", function(_, event)
 	if event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" or event == "PARTY_LEADER_CHANGED" then
-		if ns.ready then
-			Arc.CurrentLeader() -- remembers the leader while the group exists
-		end
+		groupEvent()
 	else
 		checkGuild()
+		if event == "PLAYER_ENTERING_WORLD" then
+			groupEvent()
+		end
 	end
 end)
-ns.On("DB_READY", checkGuild)
+ns.On("DB_READY", function()
+	checkGuild()
+	groupEvent() -- the character may have left the group while the game was closed
+end)

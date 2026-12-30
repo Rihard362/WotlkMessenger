@@ -9,29 +9,17 @@ local BTN_RESTORE_W, BTN_DELETE_W = 108, 76
 
 function ns.ArchiveList(parent)
 	local r = CreateFrame("Frame", nil, parent)
-	r.heads, r.items = {}, {}
-	r.headsUsed, r.itemsUsed = 0, 0
+	r.items = {}
+	r.itemsUsed = 0
 
 	r.empty = ns.Theme.Text(r, "ARTWORK")
 	r.empty:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -10)
-	r.empty:SetText(L.arc_empty)
+	r.empty:SetText(L.arc_empty_tab)
 
 	Theme.Bind(function(t)
 		r.empty:SetFont(t.font, 12, "")
 		r.empty:SetTextColor(t.c.muted[1], t.c.muted[2], t.c.muted[3])
 	end)
-
-	local function head(text)
-		r.headsUsed = r.headsUsed + 1
-		local h = r.heads[r.headsUsed]
-		if not h then
-			h = Widgets.Header(r, "")
-			r.heads[r.headsUsed] = h
-		end
-		h.text:SetText(text)
-		h:Show()
-		return h
-	end
 
 	-- a row in the style of the contact list: avatar, name, preview line, hover, separator
 	local function item(av, label, sub, onOpen, onRestore, onDelete)
@@ -130,29 +118,122 @@ function ns.ArchiveList(parent)
 			.. " - " .. string.format(L.arc_since, date("%d.%m.%Y", e.archived or e.t or 0))
 	end
 
-	-- builds the rows for the current archive and returns their total height
+	-- tabs: conversations / group chats / guild chats (the same look as the tabs of the contact list)
+	local TAB_H = 26
+	local TABS = { "dialogs", "groups", "guilds" }
+	local TAB_LABEL = { dialogs = "arc_dialogs", groups = "arc_groups", guilds = "arc_guilds" }
+	r.tabs = {}
+	r.counts = { dialogs = 0, groups = 0, guilds = 0 }
+
+	local function paintTabs()
+		local t = Theme.Get()
+		for _, name in ipairs(TABS) do
+			local b = r.tabs[name]
+			if b and b.line then -- the theme callback also runs while the tabs are still being created
+				local active = (ns.ArchiveTab or "dialogs") == name
+				b.active = active
+				local c = active and t.c.title or t.c.muted
+				b.text:SetTextColor(c[1], c[2], c[3])
+				if active then
+					Theme.Fill(b.line, t.c.accent)
+					b.line:Show()
+				else
+					b.line:Hide()
+				end
+			end
+		end
+	end
+
+	for _, name in ipairs(TABS) do
+		local b = CreateFrame("Button", nil, r)
+		b:SetHeight(TAB_H)
+		b.text = ns.Theme.Text(b, "ARTWORK")
+		b.text:SetPoint("CENTER", b, "CENTER", 0, 1)
+		b.line = b:CreateTexture(nil, "ARTWORK")
+		b.line:SetHeight(2)
+		b.line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 8, 0)
+		b.line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 0)
+		b.hover = b:CreateTexture(nil, "BACKGROUND")
+		b.hover:SetAllPoints(b)
+		Theme.Bind(function(t)
+			b.text:SetFont(t.font, 12, "")
+			b.hover:SetTexture(Theme.WHITE)
+			ns.Anim.SetHoverColor(b.hover, t.c.rowHover)
+			paintTabs()
+		end)
+		b:SetScript("OnEnter", function(self)
+			ns.Anim.Hover(self.hover, true, Theme.Get().anim.hover)
+			if not self.active then
+				local c = Theme.Get().c.text
+				self.text:SetTextColor(c[1], c[2], c[3])
+			end
+		end)
+		b:SetScript("OnLeave", function(self)
+			ns.Anim.Hover(self.hover, false, Theme.Get().anim.hover)
+			if not self.active then
+				local c = Theme.Get().c.muted
+				self.text:SetTextColor(c[1], c[2], c[3])
+			end
+		end)
+		b:SetScript("OnClick", function()
+			if ns.ArchiveTab ~= name then
+				ns.ArchiveTab = name
+				if ns.Settings and ns.Settings.Relayout then
+					ns.Settings.Relayout()
+				end
+			end
+		end)
+		r.tabs[name] = b
+	end
+	r.tabLine = r:CreateTexture(nil, "ARTWORK")
+	r.tabLine:SetHeight(1)
+	Theme.Bind(function(t)
+		Theme.Fill(r.tabLine, t.c.separator)
+	end)
+
+	-- builds the rows of the open tab and returns their total height
 	function r:Layout(width)
 		self:SetWidth(width)
 		self.itemW = width
-		self.headsUsed, self.itemsUsed = 0, 0
-		for _, h in ipairs(self.heads) do h:Hide() end
+		self.itemsUsed = 0
 		for _, it in ipairs(self.items) do it:Hide() end
-		local y = 0
+		if not ns.ArchiveTab then ns.ArchiveTab = "dialogs" end
+		local dialogs, groups, guilds = Arc.Dialogs(), Arc.Groups(), Arc.Guilds()
+		self.counts.dialogs, self.counts.groups, self.counts.guilds = #dialogs, #groups, #guilds
+		-- tab bar
+		local tw = width / #TABS
+		for i, name in ipairs(TABS) do
+			local b = self.tabs[name]
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * tw, 0)
+			b:SetWidth(tw)
+			b.text:SetText(L[TAB_LABEL[name]])
+			b:Show()
+		end
+		self.tabLine:ClearAllPoints()
+		self.tabLine:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(TAB_H + 1))
+		self.tabLine:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -(TAB_H + 1))
+		self.tabLine:Show()
+		paintTabs()
+
+		local y = TAB_H + 4
 		local function place(frame, h)
 			frame:ClearAllPoints()
 			frame:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
 			frame:SetWidth(width)
 			y = y + h
 		end
-		local dialogs, groups, guilds = Arc.Dialogs(), Arc.Groups(), Arc.Guilds()
-		if #dialogs + #groups + #guilds == 0 then
+		local tab = ns.ArchiveTab
+		if self.counts[tab] == 0 then
+			self.empty:ClearAllPoints()
+			self.empty:SetPoint("TOPLEFT", self, "TOPLEFT", 8, -(y + 10))
 			self.empty:Show()
-			self:SetHeight(40)
-			return 40
+			y = y + 40
+			self:SetHeight(y)
+			return y
 		end
 		self.empty:Hide()
-		if #dialogs > 0 then
-			place(head(string.format("%s (%d)", L.arc_dialogs, #dialogs)), HEAD_H)
+		if tab == "dialogs" then
 			for _, d in ipairs(dialogs) do
 				local key = d.key
 				place(item({ dialog = true, class = d.e.class }, d.e.name or key, info(d.e), function()
@@ -164,9 +245,7 @@ function ns.ArchiveList(parent)
 					confirmDelete(d.e.name or key, function() Arc.DeleteDialog(key) end)
 				end), ROW_H)
 			end
-		end
-		if #groups > 0 then
-			place(head(string.format("%s (%d)", L.arc_groups, #groups)), HEAD_H)
+		elseif tab == "groups" then
 			for _, g in ipairs(groups) do
 				local id, title = g.key, Arc.GroupTitle(g.e)
 				place(item({ icon = "Interface\\Icons\\INV_Misc_GroupLooking" }, string.format(L.arc_group_head, date("%d.%m.%Y %H:%M", g.e.t or 0)),
@@ -179,18 +258,17 @@ function ns.ArchiveList(parent)
 					confirmDelete(title, function() Arc.DeleteGroup(id) end)
 				end), ROW_H)
 			end
-		end
-		if #guilds > 0 then
-			place(head(string.format("%s (%d)", L.arc_guilds, #guilds)), HEAD_H)
+		else
 			for _, g in ipairs(guilds) do
 				local key = g.key
-				place(item({ icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01" }, g.e.name or key, info(g.e), function()
+				local title = string.format("%s (%s)", g.e.name or "?", date("%d.%m.%Y %H:%M", g.e.t or 0))
+				place(item({ icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01" }, title, string.format(L.arc_messages, g.e.count or #g.e.history), function()
 					ns.Window.OpenArchive(Arc.ViewKey("g", key))
 				end, function()
 					Arc.RestoreGuild(key)
 					done()
 				end, function()
-					confirmDelete(g.e.name or key, function() Arc.DeleteGuild(key) end)
+					confirmDelete(title, function() Arc.DeleteGuild(key) end)
 				end), ROW_H)
 			end
 		end

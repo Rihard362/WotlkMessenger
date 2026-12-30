@@ -317,6 +317,7 @@ local PAGES = {
 		id = "archive", icon = "nav_archive",
 		build = function(a)
 			a.toggle("archiveEnabled")
+			a.toggle("archiveGroupOnLeave")
 			a.action("opt_archiveClear", "btn_delete", function()
 				if ns.Archive.Count() == 0 then
 					return

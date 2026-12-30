@@ -31,6 +31,7 @@ local enUS = {
 	clear_history_off = "Clear history (deleted for good)",
 	clear_confirm_off = "Archiving is off. The history of \"%s\" will be deleted for good. Clear the chat?",
 	confirm_clearAll_off = "Archiving is off. ALL conversations and group / guild chats of this character will be deleted for good. Continue?",
+	opt_archiveGroupOnLeave = "Archive the group chat when leaving the group", tip_archiveGroupOnLeave = "When you leave a group or raid, its chat (if it has at least one message) is moved to the archive and the group tab starts empty. Works only while archiving is on.",
 	opt_archiveEnabled = "Archive deleted conversations", tip_archiveEnabled = "When off, deleting a conversation or clearing a group / guild chat removes the history at once and for good. The archive that already exists stays.",
 	delete_confirm = "Move the conversation with %s to the archive?",
 	offline = "Player is offline or not found.",
@@ -108,7 +109,7 @@ local enUS = {
 	arc_group_head = "Group history (%s)", arc_leader = "Group leader: %s", arc_view_ro = "Archive - read only",
 	nav_archive = "Archive", hint_archive = "Deleted conversations and cleared chats are kept here. Only from this page they can be deleted for good.",
 	opt_archiveClear = "Delete the whole archive", arc_clear_confirm = "Delete the whole archive for good? This cannot be undone.",
-	arc_empty = "The archive is empty.", arc_dialogs = "Conversations", arc_groups = "Group chats", arc_guilds = "Guild chats",
+	arc_empty = "The archive is empty.", arc_empty_tab = "Nothing here yet.", arc_dialogs = "Conversations", arc_groups = "Group chats", arc_guilds = "Guild chats",
 	arc_messages = "%d messages", arc_since = "archived %s", arc_unknown = "unknown",
 	arc_group_title = "Group history (%s). Group leader: %s", arc_delete_confirm = "Delete \"%s\" from the archive for good? This cannot be undone.",
 
@@ -205,6 +206,7 @@ local ruRU = {
 	clear_history_off = "Очистить историю (удалится навсегда)",
 	clear_confirm_off = "Архивация отключена. История чата «%s» будет удалена навсегда. Очистить чат?",
 	confirm_clearAll_off = "Архивация отключена. ВСЕ диалоги и чаты группы и гильдии этого персонажа будут удалены навсегда. Продолжить?",
+	opt_archiveGroupOnLeave = "Архивировать чат группы при выходе из неё", tip_archiveGroupOnLeave = "Когда вы покидаете группу или рейд, её чат (если в нём есть хотя бы одно сообщение) уходит в архив, а вкладка группы начинается с чистого листа. Работает только при включённой архивации.",
 	opt_archiveEnabled = "Архивировать удалённые диалоги", tip_archiveEnabled = "Если выключено, при удалении диалога и очистке чата группы или гильдии история сразу удаляется навсегда. Уже накопленный архив остаётся.",
 	delete_confirm = "Переместить диалог с %s в архив?",
 	offline = "Игрок не в сети или не найден.",
@@ -282,7 +284,7 @@ local ruRU = {
 	arc_group_head = "История группы (%s)", arc_leader = "Лидер группы: %s", arc_view_ro = "Архив - только чтение",
 	nav_archive = "Архив", hint_archive = "Сюда попадают удалённые диалоги и очищенные чаты. Окончательно удалить их можно только на этой странице.",
 	opt_archiveClear = "Очистить весь архив", arc_clear_confirm = "Удалить весь архив навсегда? Это нельзя отменить.",
-	arc_empty = "Архив пуст.", arc_dialogs = "Диалоги", arc_groups = "Чаты групп", arc_guilds = "Чаты гильдий",
+	arc_empty = "Архив пуст.", arc_empty_tab = "В этом разделе пока ничего нет.", arc_dialogs = "Диалоги", arc_groups = "Чаты групп", arc_guilds = "Чаты гильдий",
 	arc_messages = "%d сообщ.", arc_since = "в архиве с %s", arc_unknown = "неизвестен",
 	arc_group_title = "История группы (%s). Лидер группы: %s", arc_delete_confirm = "Удалить «%s» из архива навсегда? Это нельзя отменить.",
 
