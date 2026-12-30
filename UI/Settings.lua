@@ -376,7 +376,8 @@ local function layoutPage(page)
 	local width = math.max(200, scroll:GetWidth() - 4)
 	local y = 4
 	for _, row in ipairs(page.rows) do
-		local h = row:Layout(width)
+		-- the last row may fill what is left of the page (the archive list scrolls inside it)
+		local h = row:Layout(width, scroll:GetHeight() - y - 13)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", page.frame, "TOPLEFT", 0, -y)
 		y = y + h
